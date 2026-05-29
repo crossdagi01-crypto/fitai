@@ -202,67 +202,13 @@ export default function SignInViewPage() {
             Continue with Google
           </Button>
 
-          <div className='flex w-full items-center gap-3'>
-            <div className='bg-border h-px flex-1' />
-            <span className='text-muted-foreground text-xs uppercase'>or</span>
-            <div className='bg-border h-px flex-1' />
-          </div>
-
-          {/* Email/password form */}
-          <form onSubmit={handleCredentials} className='w-full space-y-4'>
-            <div className='space-y-1'>
-              <Label htmlFor='email'>Email address</Label>
-              <Input
-                id='email'
-                type='email'
-                placeholder='alex@example.com'
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className='space-y-1'>
-              <div className='flex items-center justify-between'>
-                <Label htmlFor='password'>Password</Label>
-                <Link
-                  href='/auth/forgot-password'
-                  className='text-muted-foreground hover:text-primary text-xs underline-offset-4 hover:underline'
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <Input
-                id='password'
-                type='password'
-                placeholder='••••••••'
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-
-            {error && (
-              <p className='text-destructive rounded-lg bg-red-50 px-3 py-2 text-sm dark:bg-red-950/20'>
-                {error}
-              </p>
-            )}
-
-            <Button
-              type='submit'
-              className='w-full bg-gradient-to-r from-[#4F8EF7] to-[#7B5EA7] text-white'
-              disabled={loading}
-            >
-              {loading ? 'Signing in...' : 'Sign in'}
-            </Button>
-          </form>
-
           <p className='text-muted-foreground text-center text-sm'>
             Don&apos;t have an account?{' '}
             <Link
               href='/auth/sign-up'
               className='text-primary font-medium underline-offset-4 hover:underline'
             >
-              Start free →
+              Start free with Google →
             </Link>
           </p>
 
