@@ -1,0 +1,244 @@
+'use client';
+
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Icons } from '@/components/icons';
+import { CustomIcons } from '@/components/custom-icons';
+import { toast } from 'sonner';
+import Link from 'next/link';
+
+interface Props {
+  initialItems: string[];
+  weekNumber: number;
+}
+
+export function ShoppingListClient({ initialItems, weekNumber }: Props) {
+  const [items, setItems] = useState<{ id: string; name: string; checked: boolean }[]>(
+    initialItems.map((item, idx) => ({
+      id: `shop-${idx}`,
+      name: item,
+      checked: false
+    }))
+  );
+  const [search, setSearch] = useState('');
+
+  // Count progress
+  const totalItems = items.length;
+  const checkedItemsCount = items.filter((i) => i.checked).length;
+  const progressPct = totalItems > 0 ? (checkedItemsCount / totalItems) * 100 : 0;
+
+  // Toggle item status
+  const toggleItem = (id: string) => {
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
+    );
+  };
+
+  // Copy to clipboard
+  const copyToClipboard = () => {
+    const listText = items.map((item) => `${item.checked ? '[x]' : '[ ]'} ${item.name}`).join('\n');
+    navigator.clipboard.writeText(listText);
+    toast.success('Shopping list copied to clipboard!');
+  };
+
+  // Download text file
+  const downloadTxtFile = () => {
+    const listText =
+      `FitLife AI - Week ${weekNumber} Shopping List\n\n` +
+      items.map((item) => `${item.checked ? '[x]' : '[ ]'} ${item.name}`).join('\n');
+
+    const element = document.createElement('a');
+    const file = new Blob([listText], { type: 'text/plain' });
+    element.href = URL.createObjectURL(file);
+    element.download = `fitlife-shopping-list-week-${weekNumber}.txt`;
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
+    toast.success('Shopping list downloaded!');
+  };
+
+  // Generate and download PDF via print dialog
+  const downloadPdf = () => {
+    const checkedCount = items.filter((i) => i.checked).length;
+    const printWindow = window.open('', '_blank', 'width=600,height=800');
+    if (!printWindow) {
+      toast.error('Please allow pop-ups to download the PDF');
+      return;
+    }
+
+    const rows = items
+      .map(
+        (item) =>
+          `<tr class="${item.checked ? 'checked' : ''}">
+            <td class="checkbox">${item.checked ? '[x]' : '[ ]'}</td>
+            <td class="item-name">${item.name}</td>
+          </tr>`
+      )
+      .join('');
+
+    printWindow.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <title>FitLife AI — Week ${weekNumber} Shopping List</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 32px; color: #111; }
+    .header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .logo { width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(135deg, #4F8EF7, #7B5EA7); display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; line-height: 1; }
+    h1 { font-size: 22px; font-weight: 800; }
+    .subtitle { font-size: 13px; color: #666; margin-bottom: 20px; margin-top: 4px; }
+    .progress-bar { width: 100%; height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #4F8EF7, #7B5EA7); border-radius: 4px; width: ${checkedCount > 0 ? (checkedCount / items.length) * 100 : 0}%; }
+    .progress-label { font-size: 11px; color: #888; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; }
+    tr { border-bottom: 1px solid #f3f4f6; }
+    tr.checked .item-name { color: #9ca3af; text-decoration: line-through; }
+    td { padding: 10px 4px; vertical-align: middle; }
+    .checkbox { width: 28px; font-size: 18px; color: #4F8EF7; }
+    .item-name { font-size: 14px; font-weight: 500; }
+    .footer { margin-top: 24px; font-size: 11px; color: #9ca3af; border-top: 1px solid #f3f4f6; padding-top: 12px; }
+    @media print { body { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">FL</div>
+    <h1>FitLife AI</h1>
+  </div>
+  <p class="subtitle">Week ${weekNumber} Shopping List · ${items.length} items · Generated ${new Date().toLocaleDateString()}</p>
+  <div class="progress-bar"><div class="progress-fill"></div></div>
+  <p class="progress-label">${checkedCount} of ${items.length} items checked off</p>
+  <table>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="footer">Generated by FitLife AI · fitlife.app</div>
+  <script>window.onload = () => { window.print(); window.onafterprint = () => window.close(); }<\/script>
+</body>
+</html>`);
+
+    printWindow.document.close();
+    toast.success('PDF ready — save from the print dialog!');
+  };
+
+  const filteredItems = items.filter((item) =>
+    item.name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className='space-y-6'>
+      {/* Overview Stat Card */}
+      <div className='relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-r from-[#4F8EF7]/5 via-[#7B5EA7]/5 to-card p-6'>
+        <div className='absolute top-0 right-0 p-8 opacity-10 pointer-events-none'>
+          <CustomIcons.Nutrition size={72} />
+        </div>
+
+        <div className='flex flex-col md:flex-row justify-between items-start md:items-center gap-4'>
+          <div className='space-y-2 flex-1'>
+            <p className='text-xs font-bold uppercase tracking-wider text-[#4F8EF7]'>
+              Weekly Shopping Progress
+            </p>
+            <h2 className='text-2xl font-black tracking-tight'>
+              {checkedItemsCount} / {totalItems} Items Acquired
+            </h2>
+
+            {/* Progress bar */}
+            <div className='w-full max-w-md space-y-1'>
+              <div className='h-2 w-full rounded-full bg-muted overflow-hidden'>
+                <div
+                  className='h-full bg-gradient-to-r from-[#4F8EF7] to-[#7B5EA7] transition-all duration-300'
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <p className='text-[10px] text-muted-foreground font-semibold'>
+                {Math.round(progressPct)}% complete
+              </p>
+            </div>
+          </div>
+
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              className='rounded-xl flex items-center gap-1.5'
+              onClick={copyToClipboard}
+            >
+              Copy Text
+            </Button>
+            <Button
+              variant='outline'
+              size='sm'
+              className='rounded-xl flex items-center gap-1.5'
+              onClick={downloadTxtFile}
+            >
+              Download .txt
+            </Button>
+            <Button
+              variant='outline'
+              size='sm'
+              className='rounded-xl flex items-center gap-1.5 border-[#4F8EF7]/30 text-[#4F8EF7] hover:bg-[#4F8EF7]/5'
+              onClick={downloadPdf}
+            >
+              <Icons.fileTypePdf className='mr-1.5 h-4 w-4' /> Download PDF
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter and Content */}
+      <div className='space-y-4'>
+        <div className='relative max-w-md'>
+          <Icons.search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground' />
+          <Input
+            placeholder='Filter list...'
+            className='pl-10 h-10 rounded-xl bg-card border-border/60'
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div className='grid grid-cols-1 gap-2.5 max-w-3xl'>
+          <AnimatePresence initial={false}>
+            {filteredItems.map((item) => (
+              <motion.div
+                key={item.id}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                className={`flex items-center gap-3.5 p-3.5 rounded-xl border transition-all duration-200 cursor-pointer select-none ${
+                  item.checked
+                    ? 'bg-muted/30 border-muted text-muted-foreground line-through'
+                    : 'bg-card border-border/60 text-foreground hover:border-[#4F8EF7]/30 hover:shadow-sm'
+                }`}
+                onClick={() => toggleItem(item.id)}
+              >
+                <Checkbox
+                  checked={item.checked}
+                  onCheckedChange={() => toggleItem(item.id)}
+                  className='rounded-md border-muted-foreground/40 h-5 w-5 data-[state=checked]:bg-[#4F8EF7] data-[state=checked]:border-[#4F8EF7]'
+                />
+                <span className='text-sm font-semibold tracking-tight leading-none flex-1'>
+                  {item.name}
+                </span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+
+          {filteredItems.length === 0 && (
+            <Card className='border-dashed py-12 text-center'>
+              <CardContent className='space-y-3'>
+                <Icons.search className='h-8 w-8 text-muted-foreground mx-auto' />
+                <p className='text-sm font-bold text-muted-foreground'>
+                  No ingredients match &ldquo;{search}&rdquo;
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -4,6 +4,9 @@ import { withSentryConfig } from '@sentry/nextjs';
 // Define the base Next.js configuration
 const baseConfig: NextConfig = {
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
+  turbopack: {
+    root: __dirname
+  },
   images: {
     remotePatterns: [
       {
@@ -13,16 +16,17 @@ const baseConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'img.clerk.com',
+        hostname: 'avatars.githubusercontent.com',
         port: ''
       },
       {
         protocol: 'https',
-        hostname: 'clerk.com',
+        hostname: 'lh3.googleusercontent.com',
         port: ''
       }
     ]
   },
+  
   transpilePackages: ['geist'],
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production'

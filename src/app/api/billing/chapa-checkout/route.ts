@@ -1,0 +1,100 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { getChapa } from '@/lib/chapa/client';
+import { PLAN_PRICING, type SubscriptionPlanKey } from '@/lib/pricing';
+import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
+
+const CheckoutSchema = z.object({
+  plan: z.enum(['ESSENTIAL', 'PRO', 'ELITE'])
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const { plan } = CheckoutSchema.parse(body);
+    const planConfig = PLAN_PRICING[plan as SubscriptionPlanKey];
+
+    const chapa = getChapa();
+    const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+    const txRef = `chapa-tx-${crypto.randomUUID()}`;
+    const currentMonth = new Date().toISOString().substring(0, 7); // e.g. '2026-05'
+
+    // Check if user is referred by a partner
+    const referral = await prisma.referral.findUnique({
+      where: { userId: session.user.id },
+      include: {
+        partner: true
+      }
+    });
+
+    let subaccounts: any[] | undefined = undefined;
+
+    // If referred and partner has a Chapa subaccount, prepare split payment
+    if (referral && referral.partner && referral.partner.chapaSubaccountId) {
+      const partner = referral.partner;
+      const commissionRate = partner.commissionRate || 0.15;
+
+      subaccounts = [
+        {
+          subaccount: partner.chapaSubaccountId,
+          split_type: 'percentage',
+          split_value: commissionRate
+        }
+      ];
+
+      console.log(
+        `Chapa Split Payment configured: Partner ${partner.id} receives ${(commissionRate * 100).toFixed(1)}% of ${planConfig.etbPrice} ETB`
+      );
+    }
+
+    // Create a pending subscription event in the ledger
+    const subscriptionEvent = await prisma.subscriptionEvent.create({
+      data: {
+        userId: session.user.id,
+        referralId: referral?.id || null,
+        provider: 'chapa',
+        eventType: 'checkout',
+        amount: planConfig.etbPrice,
+        currency: 'ETB',
+        externalId: txRef,
+        month: currentMonth
+      }
+    });
+
+    const checkoutData = await chapa.initializeTransaction({
+      amount: planConfig.etbPrice,
+      currency: 'ETB',
+      email: session.user.email || 'user@fitlife.ai',
+      first_name: session.user.name?.split(' ')[0] || 'Client',
+      last_name: session.user.name?.split(' ')[1] || 'User',
+      tx_ref: txRef,
+      callback_url: `${baseUrl}/api/billing/chapa-webhook`,
+      return_url: `${baseUrl}/dashboard/billing?success=1&plan=${plan}&provider=chapa&tx_ref=${txRef}`,
+      customization: {
+        title: 'FitLife AI',
+        description: 'Premium fitness program subscription'
+      },
+      meta: {
+        userId: session.user.id,
+        plan: plan,
+        referralId: referral?.id || '',
+        subscriptionEventId: subscriptionEvent.id
+      },
+      ...(subaccounts ? { subaccounts } : {})
+    });
+
+    return NextResponse.json({ url: checkoutData.checkout_url });
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
+    }
+    console.error('[CHAPA_CHECKOUT_ERROR]', err);
+    return NextResponse.json({ error: 'Failed to create Chapa checkout session' }, { status: 500 });
+  }
+}

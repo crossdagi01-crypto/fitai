@@ -1,5 +1,6 @@
 'use client';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { CustomIcons } from '@/components/custom-icons';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,25 +25,57 @@ import {
   SidebarMenuSubItem,
   SidebarRail
 } from '@/components/ui/sidebar';
-import { UserAvatarProfile } from '@/components/user-avatar-profile';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { navGroups } from '@/config/nav-config';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { useOrganization, useUser } from '@clerk/nextjs';
-import { useFilteredNavGroups } from '@/hooks/use-nav';
-import { SignOutButton } from '@clerk/nextjs';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 import { Icons } from '../icons';
-import { OrgSwitcher } from '../org-switcher';
+import { signOut, useSession } from 'next-auth/react';
 
-export default function AppSidebar() {
+interface AppSidebarProps {
+  defaultRole?: string;
+}
+
+export default function AppSidebar({ defaultRole }: AppSidebarProps) {
   const pathname = usePathname();
   const { isOpen } = useMediaQuery();
-  const { user } = useUser();
-  const { organization } = useOrganization();
+  const { data: session } = useSession();
   const router = useRouter();
-  const filteredGroups = useFilteredNavGroups(navGroups);
+  const user = session?.user;
+  const userRole = defaultRole ?? user?.role ?? 'CLIENT';
+
+  const [balance, setBalance] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (session) {
+      fetch('/api/user/balance')
+        .then((res) => res.json())
+        .then((data) => {
+          if (typeof data.balance === 'number') {
+            setBalance(data.balance);
+          }
+        })
+        .catch((err) => console.error('Error fetching balance:', err));
+    }
+  }, [session, pathname]);
+
+  // Filter nav groups based on user role
+  const filteredGroups = navGroups.filter((group) => {
+    const label = group.label?.toLowerCase();
+    const role = userRole?.toLowerCase();
+    if (label === 'client') {
+      return role === 'client' || role === 'admin';
+    }
+    if (label === 'admin') {
+      return role === 'admin';
+    }
+    if (label === 'partner') {
+      return role === 'partner';
+    }
+    return true;
+  });
 
   React.useEffect(() => {
     // Side effects based on sidebar state changes
@@ -51,20 +84,52 @@ export default function AppSidebar() {
   return (
     <Sidebar collapsible='icon'>
       <SidebarHeader className='group-data-[collapsible=icon]:pt-4'>
-        <OrgSwitcher />
+        {/* FitLife AI Logo */}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size='lg' asChild>
+              <Link href='/dashboard'>
+                <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#4F8EF7] to-[#7B5EA7] text-white'>
+                  <CustomIcons.Strength size={18} className='text-white' title='FitLife AI' />
+                </div>
+                <div className='grid flex-1 text-left text-sm leading-tight'>
+                  <span className='truncate font-semibold flex items-center justify-between gap-1'>
+                    <span>FitLife AI</span>
+                    {balance !== null && (
+                      <span className='text-[10px] bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-1.5 py-0.5 rounded font-mono font-medium shadow-sm shrink-0'>
+                        {balance.toLocaleString()} ETB
+                      </span>
+                    )}
+                  </span>
+                  <span className='text-muted-foreground truncate text-xs capitalize'>
+                    {userRole.toLowerCase()} plan
+                  </span>
+                </div>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
+
       <SidebarContent className='overflow-x-hidden'>
         {filteredGroups.map((group) => (
           <SidebarGroup key={group.label || 'ungrouped'} className='py-0'>
             {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
             <SidebarMenu>
               {group.items.map((item) => {
-                const Icon = item.icon ? Icons[item.icon] : Icons.logo;
+                // Hide role-restricted items from users without that role
+                if (item.access?.role && item.access.role.toUpperCase() !== userRole) {
+                  return null;
+                }
+
+                const Icon = item.icon ? Icons[item.icon as keyof typeof Icons] : Icons.logo;
                 return item?.items && item?.items?.length > 0 ? (
                   <Collapsible
                     key={item.title}
                     asChild
-                    defaultOpen={item.isActive}
+                    defaultOpen={
+                      item.title === 'Admin Panel' || item.access?.role === 'admin' || item.isActive
+                    }
                     className='group/collapsible'
                   >
                     <SidebarMenuItem>
@@ -77,15 +142,23 @@ export default function AppSidebar() {
                       </CollapsibleTrigger>
                       <CollapsibleContent>
                         <SidebarMenuSub>
-                          {item.items?.map((subItem) => (
-                            <SidebarMenuSubItem key={subItem.title}>
-                              <SidebarMenuSubButton asChild isActive={pathname === subItem.url}>
-                                <Link href={subItem.url}>
-                                  <span>{subItem.title}</span>
-                                </Link>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          ))}
+                          {item.items?.map((subItem) => {
+                            if (
+                              subItem.access?.role &&
+                              subItem.access.role.toUpperCase() !== userRole
+                            ) {
+                              return null;
+                            }
+                            return (
+                              <SidebarMenuSubItem key={subItem.title}>
+                                <SidebarMenuSubButton asChild isActive={pathname === subItem.url}>
+                                  <Link href={subItem.url}>
+                                    <span>{subItem.title}</span>
+                                  </Link>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            );
+                          })}
                         </SidebarMenuSub>
                       </CollapsibleContent>
                     </SidebarMenuItem>
@@ -109,6 +182,7 @@ export default function AppSidebar() {
           </SidebarGroup>
         ))}
       </SidebarContent>
+
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -118,9 +192,16 @@ export default function AppSidebar() {
                   size='lg'
                   className='data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground'
                 >
-                  {user && (
-                    <UserAvatarProfile className='h-8 w-8 rounded-lg' showInfo user={user} />
-                  )}
+                  <Avatar className='h-8 w-8 rounded-lg'>
+                    <AvatarImage src={user?.image ?? ''} alt={user?.name ?? ''} />
+                    <AvatarFallback className='rounded-lg bg-gradient-to-br from-[#4F8EF7] to-[#7B5EA7] text-white'>
+                      {user?.name?.charAt(0)?.toUpperCase() ?? 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className='grid flex-1 text-left text-sm leading-tight'>
+                    <span className='truncate font-semibold'>{user?.name ?? 'User'}</span>
+                    <span className='text-muted-foreground truncate text-xs'>{user?.email}</span>
+                  </div>
                   <Icons.chevronsDown className='ml-auto size-4' />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
@@ -131,34 +212,41 @@ export default function AppSidebar() {
                 sideOffset={4}
               >
                 <DropdownMenuLabel className='p-0 font-normal'>
-                  <div className='px-1 py-1.5'>
-                    {user && (
-                      <UserAvatarProfile className='h-8 w-8 rounded-lg' showInfo user={user} />
-                    )}
+                  <div className='flex items-center gap-2 px-2 py-2'>
+                    <Avatar className='h-8 w-8 rounded-lg'>
+                      <AvatarImage src={user?.image ?? ''} />
+                      <AvatarFallback className='rounded-lg'>
+                        {user?.name?.charAt(0)?.toUpperCase() ?? 'U'}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className='text-sm font-semibold'>{user?.name}</p>
+                      <p className='text-muted-foreground text-xs'>{user?.email}</p>
+                    </div>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-
                 <DropdownMenuGroup>
                   <DropdownMenuItem onClick={() => router.push('/dashboard/profile')}>
                     <Icons.account className='mr-2 h-4 w-4' />
-                    Profile
+                    Profile & Goals
                   </DropdownMenuItem>
-                  {organization && (
-                    <DropdownMenuItem onClick={() => router.push('/dashboard/billing')}>
-                      <Icons.creditCard className='mr-2 h-4 w-4' />
-                      Billing
-                    </DropdownMenuItem>
-                  )}
                   <DropdownMenuItem onClick={() => router.push('/dashboard/notifications')}>
                     <Icons.notification className='mr-2 h-4 w-4' />
                     Notifications
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/dashboard/billing')}>
+                    <Icons.creditCard className='mr-2 h-4 w-4' />
+                    Billing
+                  </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
+                <DropdownMenuItem
+                  className='text-red-600 focus:text-red-600'
+                  onClick={() => signOut({ callbackUrl: '/auth/sign-in' })}
+                >
                   <Icons.logout className='mr-2 h-4 w-4' />
-                  <SignOutButton redirectUrl='/auth/sign-in' />
+                  Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-// import { persist } from 'zustand/middleware';
 import type { NotificationStatus, NotificationAction } from '@/components/ui/notification-card';
 
 export type Notification = {
@@ -13,125 +12,104 @@ export type Notification = {
 
 type NotificationState = {
   notifications: Notification[];
-  markAsRead: (id: string) => void;
-  markAllAsRead: () => void;
-  removeNotification: (id: string) => void;
-  addNotification: (notification: Omit<Notification, 'status'>) => void;
+  isLoading: boolean;
+  fetchNotifications: () => Promise<void>;
+  markAsRead: (id: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
+  removeNotification: (id: string) => Promise<void>;
   unreadCount: () => number;
 };
 
-const mockNotifications: Notification[] = [
-  {
-    id: '1',
-    title: 'New team member joined',
-    body: 'Sarah Connor has joined the Engineering workspace.',
-    status: 'unread',
-    createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
-    actions: [
-      {
-        id: 'view',
-        label: 'View workspace',
-        type: 'redirect',
-        style: 'primary'
+export const useNotificationStore = create<NotificationState>()((set, get) => ({
+  notifications: [],
+  isLoading: false,
+
+  fetchNotifications: async () => {
+    set({ isLoading: true });
+    try {
+      const res = await fetch('/api/notifications');
+      if (res.ok) {
+        const data = await res.json();
+        const formatted = data.map((item: any) => ({
+          id: item.id,
+          title: item.title,
+          body: item.body,
+          status: item.status as NotificationStatus,
+          createdAt: item.createdAt,
+          actions: item.actions ? (item.actions as NotificationAction[]) : undefined
+        }));
+        set({ notifications: formatted });
       }
-    ]
+    } catch (err) {
+      console.error('[FETCH_NOTIFICATIONS_STORE_ERROR]', err);
+    } finally {
+      set({ isLoading: false });
+    }
   },
-  {
-    id: '2',
-    title: 'New product added',
-    body: 'A new product "Dashboard Pro" has been added to the catalog.',
-    status: 'unread',
-    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-    actions: [
-      {
-        id: 'view-product',
-        label: 'View products',
-        type: 'redirect',
-        style: 'primary'
+
+  markAsRead: async (id) => {
+    // Optimistic update
+    set((state) => ({
+      notifications: state.notifications.map((n) =>
+        n.id === id ? { ...n, status: 'read' as const } : n
+      )
+    }));
+
+    try {
+      const res = await fetch(`/api/notifications/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'read' })
+      });
+      if (!res.ok) {
+        get().fetchNotifications();
       }
-    ]
+    } catch (err) {
+      console.error('[MARK_AS_READ_STORE_ERROR]', err);
+      get().fetchNotifications();
+    }
   },
-  {
-    id: '3',
-    title: 'Billing cycle updated',
-    body: 'Your Pro plan has been renewed. Next invoice on April 24, 2026.',
-    status: 'unread',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-    actions: [
-      {
-        id: 'billing',
-        label: 'View billing',
-        type: 'redirect',
-        style: 'primary'
+
+  markAllAsRead: async () => {
+    // Optimistic update
+    set((state) => ({
+      notifications: state.notifications.map((n) => ({
+        ...n,
+        status: 'read' as const
+      }))
+    }));
+
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'POST'
+      });
+      if (!res.ok) {
+        get().fetchNotifications();
       }
-    ]
+    } catch (err) {
+      console.error('[MARK_ALL_READ_STORE_ERROR]', err);
+      get().fetchNotifications();
+    }
   },
-  {
-    id: '4',
-    title: 'Task assigned to you',
-    body: 'You have been assigned "Update dashboard analytics" on the Kanban board.',
-    status: 'read',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    actions: [
-      {
-        id: 'open',
-        label: 'Open kanban',
-        type: 'redirect',
-        style: 'primary'
+
+  removeNotification: async (id) => {
+    // Optimistic update
+    set((state) => ({
+      notifications: state.notifications.filter((n) => n.id !== id)
+    }));
+
+    try {
+      const res = await fetch(`/api/notifications/${id}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) {
+        get().fetchNotifications();
       }
-    ]
+    } catch (err) {
+      console.error('[REMOVE_NOTIFICATION_STORE_ERROR]', err);
+      get().fetchNotifications();
+    }
   },
-  {
-    id: '5',
-    title: 'New message from Alex',
-    body: 'Alex sent you a message: "Hey, can we sync on the overview dashboard?"',
-    status: 'read',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
-    actions: [
-      {
-        id: 'open-chat',
-        label: 'Open chat',
-        type: 'redirect',
-        style: 'primary'
-      }
-    ]
-  }
-];
 
-export const useNotificationStore = create<NotificationState>()(
-  // To enable persistence across refreshes, uncomment the persist wrapper below:
-  // persist(
-  (set, get) => ({
-    notifications: mockNotifications,
-
-    markAsRead: (id) =>
-      set((state) => ({
-        notifications: state.notifications.map((n) =>
-          n.id === id ? { ...n, status: 'read' as const } : n
-        )
-      })),
-
-    markAllAsRead: () =>
-      set((state) => ({
-        notifications: state.notifications.map((n) => ({
-          ...n,
-          status: 'read' as const
-        }))
-      })),
-
-    removeNotification: (id) =>
-      set((state) => ({
-        notifications: state.notifications.filter((n) => n.id !== id)
-      })),
-
-    addNotification: (notification) =>
-      set((state) => ({
-        notifications: [{ ...notification, status: 'unread' as const }, ...state.notifications]
-      })),
-
-    unreadCount: () => get().notifications.filter((n) => n.status === 'unread').length
-  })
-  //   ,
-  //   { name: 'notifications' }
-  // )
-);
+  unreadCount: () => get().notifications.filter((n) => n.status === 'unread').length
+}));

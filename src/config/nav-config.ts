@@ -1,144 +1,203 @@
 import { NavGroup } from '@/types';
 
 /**
- * Navigation configuration with RBAC support
+ * FitLife AI — Navigation Configuration
  *
- * This configuration is used for both the sidebar navigation and Cmd+K bar.
- * Items are organized into groups, each rendered with a SidebarGroupLabel.
- *
- * RBAC Access Control:
- * Each navigation item can have an `access` property that controls visibility
- * based on permissions, plans, features, roles, and organization context.
- *
- * Examples:
- *
- * 1. Require organization:
- *    access: { requireOrg: true }
- *
- * 2. Require specific permission:
- *    access: { requireOrg: true, permission: 'org:teams:manage' }
- *
- * 3. Require specific plan:
- *    access: { plan: 'pro' }
- *
- * 4. Require specific feature:
- *    access: { feature: 'premium_access' }
- *
- * 5. Require specific role:
- *    access: { role: 'admin' }
- *
- * 6. Multiple conditions (all must be true):
- *    access: { requireOrg: true, permission: 'org:teams:manage', plan: 'pro' }
- *
- * Note: The `visible` function is deprecated but still supported for backward compatibility.
- * Use the `access` property for new items.
+ * Role-based access:
+ * - Client routes: default (all logged-in users)
+ * - Admin routes: access: { role: 'admin' }
+ * - Partner routes: access: { role: 'partner' }
  */
 export const navGroups: NavGroup[] = [
   {
-    label: 'Overview',
+    label: 'Client',
     items: [
       {
         title: 'Dashboard',
         url: '/dashboard/overview',
         icon: 'dashboard',
-        isActive: false,
+        isActive: true,
         shortcut: ['d', 'd'],
         items: []
       },
       {
-        title: 'Workspaces',
-        url: '/dashboard/workspaces',
-        icon: 'workspace',
-        isActive: false,
-        items: []
-      },
-      {
-        title: 'Teams',
-        url: '/dashboard/workspaces/team',
-        icon: 'teams',
-        isActive: false,
-        items: [],
-        access: { requireOrg: true }
-      },
-      {
-        title: 'Product',
-        url: '/dashboard/product',
+        title: 'Meal Plan',
+        url: '/dashboard/meals',
         icon: 'product',
-        shortcut: ['p', 'p'],
         isActive: false,
-        items: []
+        shortcut: ['m', 'm'],
+        items: [
+          {
+            title: 'My Plan',
+            url: '/dashboard/meals',
+            icon: 'product'
+          },
+          {
+            title: 'Food Browser',
+            url: '/dashboard/meals/foods',
+            icon: 'product'
+          },
+          {
+            title: 'Shopping List',
+            url: '/dashboard/meals/shopping',
+            icon: 'product'
+          }
+        ]
       },
       {
-        title: 'Users',
-        url: '/dashboard/users',
-        icon: 'teams',
-        shortcut: ['u', 'u'],
-        isActive: false,
-        items: []
-      },
-      {
-        title: 'Kanban',
-        url: '/dashboard/kanban',
+        title: 'Training',
+        url: '/dashboard/workout',
         icon: 'kanban',
-        shortcut: ['k', 'k'],
         isActive: false,
+        shortcut: ['t', 't'],
+        items: [
+          {
+            title: "Today's Workout",
+            url: '/dashboard/workout',
+            icon: 'kanban'
+          },
+          {
+            title: 'My Program',
+            url: '/dashboard/training',
+            icon: 'kanban'
+          },
+          {
+            title: 'Gym Browser',
+            url: '/dashboard/training/exercises',
+            icon: 'kanban'
+          }
+        ]
+      },
+      {
+        title: 'Progress',
+        url: '/dashboard/progress',
+        icon: 'dashboard',
+        isActive: false,
+        shortcut: ['p', 'p'],
         items: []
       },
       {
-        title: 'Chat',
-        url: '/dashboard/chat',
+        title: 'Coach Chat',
+        url: '/dashboard/coach',
         icon: 'chat',
-        shortcut: ['c', 'c'],
         isActive: false,
+        shortcut: ['c', 'c'],
         items: []
       }
     ]
   },
   {
-    label: 'Elements',
+    label: 'Admin',
     items: [
       {
-        title: 'Forms',
-        url: '#',
-        icon: 'forms',
-        isActive: true,
+        title: 'Admin Panel',
+        url: '/dashboard/admin',
+        icon: 'teams',
+        isActive: false,
+        shortcut: ['a', 'a'],
+        access: { role: 'admin' },
         items: [
           {
-            title: 'Basic Form',
-            url: '/dashboard/forms/basic',
-            icon: 'forms',
-            shortcut: ['f', 'f']
+            title: 'Clients',
+            url: '/dashboard/admin/clients',
+            icon: 'teams'
           },
           {
-            title: 'Multi-Step Form',
-            url: '/dashboard/forms/multi-step',
-            icon: 'forms'
+            title: 'Plan Reviews',
+            url: '/dashboard/admin/reviews',
+            icon: 'teams'
           },
           {
-            title: 'Sheet & Dialog',
-            url: '/dashboard/forms/sheet-form',
-            icon: 'forms'
+            title: 'Analytics',
+            url: '/dashboard/admin/analytics',
+            icon: 'dashboard'
           },
           {
-            title: 'Advanced Patterns',
-            url: '/dashboard/forms/advanced',
-            icon: 'forms'
+            title: 'Revenue',
+            url: '/dashboard/admin/revenue',
+            icon: 'billing'
+          },
+          {
+            title: 'Financials',
+            url: '/dashboard/admin/financials',
+            icon: 'billing'
+          },
+          {
+            title: 'Partners',
+            url: '/dashboard/admin/partners',
+            icon: 'workspace'
+          },
+          {
+            title: 'Referral Program',
+            url: '/dashboard/admin/referral-manager',
+            icon: 'workspace'
+          },
+          {
+            title: 'AI Config & Costs',
+            url: '/dashboard/admin/settings',
+            icon: 'notification'
+          },
+          {
+            title: 'System Prompts',
+            url: '/dashboard/admin/system-prompts',
+            icon: 'post'
+          },
+          {
+            title: 'Meal Content',
+            url: '/dashboard/admin/meal-content',
+            icon: 'product'
+          },
+          {
+            title: 'Exercise Content',
+            url: '/dashboard/admin/exercise-content',
+            icon: 'kanban'
+          },
+          {
+            title: 'Audit Log',
+            url: '/dashboard/admin/audit-logs',
+            icon: 'account'
+          },
+          {
+            title: 'Ads Manager',
+            url: '/dashboard/admin/ads',
+            icon: 'post'
+          },
+          {
+            title: 'Alert Dispatcher',
+            url: '/dashboard/admin/notifications',
+            icon: 'notification'
           }
         ]
-      },
+      }
+    ]
+  },
+  {
+    label: 'Partner',
+    items: [
       {
-        title: 'React Query',
-        url: '/dashboard/react-query',
-        icon: 'code',
+        title: 'Partner Hub',
+        url: '/dashboard/partner',
+        icon: 'workspace',
         isActive: false,
-        items: []
-      },
-      {
-        title: 'Icons',
-        url: '/dashboard/elements/icons',
-        icon: 'palette',
-        isActive: false,
-        items: []
+        shortcut: ['r', 'r'],
+        access: { role: 'partner' },
+        items: [
+          {
+            title: 'Referrals',
+            url: '/dashboard/partner/referrals',
+            icon: 'workspace'
+          },
+          {
+            title: 'Commissions',
+            url: '/dashboard/partner/commissions',
+            icon: 'billing'
+          },
+          {
+            title: 'Payouts',
+            url: '/dashboard/partner/payouts',
+            icon: 'creditCard'
+          }
+        ]
       }
     ]
   },
@@ -146,30 +205,22 @@ export const navGroups: NavGroup[] = [
     label: '',
     items: [
       {
-        title: 'Pro',
-        url: '#',
-        icon: 'pro',
-        isActive: true,
-        items: [
-          {
-            title: 'Exclusive',
-            url: '/dashboard/exclusive',
-            icon: 'exclusive',
-            shortcut: ['e', 'e']
-          }
-        ]
-      },
-      {
         title: 'Account',
         url: '#',
         icon: 'account',
-        isActive: true,
+        isActive: false,
         items: [
           {
-            title: 'Profile',
+            title: 'Profile & Goals',
             url: '/dashboard/profile',
             icon: 'profile',
-            shortcut: ['m', 'm']
+            shortcut: ['g', 'g']
+          },
+          {
+            title: 'As client',
+            url: '/dashboard/overview',
+            icon: 'dashboard',
+            access: { role: 'admin' }
           },
           {
             title: 'Notifications',
@@ -181,14 +232,12 @@ export const navGroups: NavGroup[] = [
             title: 'Billing',
             url: '/dashboard/billing',
             icon: 'billing',
-            shortcut: ['b', 'b'],
-            access: { requireOrg: true }
+            shortcut: ['b', 'b']
           },
           {
-            title: 'Login',
-            shortcut: ['l', 'l'],
-            url: '/',
-            icon: 'login'
+            title: 'Wallet',
+            url: '/dashboard/wallet',
+            icon: 'billing'
           }
         ]
       }

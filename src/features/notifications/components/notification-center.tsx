@@ -9,6 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { NotificationCard } from '@/components/ui/notification-card';
 import { useNotificationStore } from '../utils/store';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 const MAX_VISIBLE = 5;
 
@@ -21,9 +22,14 @@ const actionRoutes: Record<string, string> = {
 };
 
 export function NotificationCenter() {
-  const { notifications, markAsRead, markAllAsRead, unreadCount } = useNotificationStore();
+  const { notifications, fetchNotifications, markAsRead, markAllAsRead, unreadCount } =
+    useNotificationStore();
   const router = useRouter();
   const count = unreadCount();
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
   const visibleNotifications = notifications.slice(0, MAX_VISIBLE);
 
   return (

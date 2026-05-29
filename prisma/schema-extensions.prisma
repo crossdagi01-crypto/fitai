@@ -1,0 +1,358 @@
+// ──────────────────────────────────────
+// EXERCISE DATABASE (Integrated from GitHub repos)
+// ──────────────────────────────────────
+
+enum ExerciseType {
+  STRENGTH
+  CARDIO
+  FLEXIBILITY
+  BALANCE
+  PLYOMETRIC
+  MOBILITY
+}
+
+enum ExerciseCategory {
+  COMPOUND
+  ISOLATION
+  FUNCTIONAL
+  OLYMPIC
+  BODYWEIGHT
+}
+
+enum EquipmentType {
+  BARBELL
+  DUMBBELL
+  KETTLEBELL
+  CABLE
+  MACHINE
+  BODYWEIGHT
+  RESISTANCE_BAND
+  TRX
+  BOSU
+  MEDICINE_BALL
+  TRAP_BAR
+  SMITH_MACHINE
+  NONE
+}
+
+model Exercise {
+  id               String          @id @default(cuid())
+  externalId       String?         @unique // from exercisedb API
+  name             String
+  slug             String          @unique
+  type             ExerciseType
+  category         ExerciseCategory?
+  
+  // Muscle targeting
+  primaryMuscles   String[]
+  secondaryMuscles String[]
+  
+  // Equipment & location
+  equipment        EquipmentType[]
+  workoutLocation  WorkoutLocation[]
+  
+  // Instructions & media
+  instructions     String[]        @db.Text
+  steps            String[]        @db.Text
+  notes            String?         @db.Text
+  tips             String[]        @db.Text
+  
+  // Media assets
+  imageUrl         String?
+  videoUrl         String?
+  gifUrl           String?
+  thumbnailUrl     String?
+  
+  // Metadata
+  difficulty       ExperienceLevel @default(INTERMEDIATE)
+  estimatedDuration Int?           // in seconds
+  caloriesBurnRate Float?          // per minute
+  
+  // Variations & alternatives
+  variations       String[]
+  relatedExerciseIds String[]
+  
+  // Keywords for AI search
+  keywords         String[]
+  
+  // Source tracking
+  dataSource       String?         // "exercisedb", "longhaul", "custom"
+  isVerified       Boolean         @default(false)
+  isActive         Boolean         @default(true)
+  
+  // Usage stats
+  usageCount       Int             @default(0)
+  lastUsedAt       DateTime?
+  
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  
+  @@index([type, difficulty])
+  @@index([slug])
+  @@index([dataSource])
+}
+
+// ──────────────────────────────────────
+// RECIPE DATABASE (Integrated from GitHub repos)
+// ──────────────────────────────────────
+
+enum CuisineType {
+  ETHIOPIAN
+  AMERICAN
+  ITALIAN
+  MEXICAN
+  CHINESE
+  INDIAN
+  JAPANESE
+  MEDITERRANEAN
+  MIDDLE_EASTERN
+  AFRICAN
+  ASIAN
+  EUROPEAN
+  LATIN_AMERICAN
+  FUSION
+  INTERNATIONAL
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+  DESSERT
+  BEVERAGE
+  APPETIZER
+}
+
+enum DietaryRestriction {
+  VEGETARIAN
+  VEGAN
+  GLUTEN_FREE
+  DAIRY_FREE
+  NUT_FREE
+  HALAL
+  KOSHER
+  KETO
+  PALEO
+  LOW_CARB
+  LOW_FAT
+  HIGH_PROTEIN
+}
+
+model Recipe {
+  id               String              @id @default(cuid())
+  externalId       String?             @unique
+  name             String
+  slug             String              @unique
+  description      String?             @db.Text
+  
+  // Classification
+  cuisine          CuisineType[]
+  mealType         MealType[]
+  dietaryTags      DietaryRestriction[]
+  
+  // Nutrition (per serving)
+  servings         Int                 @default(1)
+  calories         Int?
+  proteinG         Float?
+  carbsG           Float?
+  fatG             Float?
+  fiberG           Float?
+  sugarG           Float?
+  sodiumMg         Float?
+  
+  // Cooking details
+  prepTimeMin      Int?
+  cookTimeMin      Int?
+  totalTimeMin     Int?
+  difficulty       String?             // "easy", "medium", "hard"
+  
+  // Recipe content
+  ingredients      Json                // Array of {name, amount, unit, notes}
+  instructions     String[]            @db.Text
+  tips             String[]            @db.Text
+  notes            String?             @db.Text
+  
+  // Media
+  imageUrl         String?
+  videoUrl         String?
+  
+  // Metadata
+  author           String?
+  sourceUrl        String?
+  dataSource       String?             // "ethiopian-recipes", "recipes-db", "custom"
+  
+  // AI optimization
+  keywords         String[]
+  allergens        String[]
+  seasonality      String[]            // "spring", "summer", "fall", "winter", "year-round"
+  
+  // User engagement
+  isVerified       Boolean             @default(false)
+  isActive         Boolean             @default(true)
+  usageCount       Int                 @default(0)
+  averageRating    Float?
+  
+  // Country-specific
+  countryOrigin    String?
+  regionalVariant  String?
+  
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  
+  ratings          RecipeRating[]
+  
+  @@index([cuisine])
+  @@index([mealType])
+  @@index([slug])
+  @@index([dataSource])
+  @@index([countryOrigin])
+}
+
+model RecipeRating {
+  id        String   @id @default(cuid())
+  recipeId  String
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  userId    String
+  rating    Int      // 1-5
+  comment   String?  @db.Text
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([recipeId, userId])
+  @@index([recipeId])
+}
+
+// ──────────────────────────────────────
+// AI SYSTEM PROMPTS (Admin Customizable)
+// ──────────────────────────────────────
+
+enum PromptCategory {
+  MEAL_PLANNING
+  TRAINING_DESIGN
+  COACH_PERSONA
+  SAFETY_ANALYSIS
+  ADAPTATION_ENGINE
+  ONBOARDING
+  MOTIVATION
+}
+
+model SystemPromptTemplate {
+  id               String          @id @default(cuid())
+  name             String
+  category         PromptCategory
+  version          String          @default("1.0")
+  
+  // Core prompt content
+  basePrompt       String          @db.Text
+  
+  // Customization variables
+  variables        Json            // {country, language, culturalContext, etc}
+  
+  // Conditional logic
+  conditions       Json?           // Rules for when to use this prompt
+  
+  // Country/Region specific
+  targetCountries  String[]        // ["ET", "US", "KE", etc] - empty = global
+  targetLanguages  String[]        // ["en", "am", "sw", etc]
+  
+  // Behavioral customization
+  userBehaviorTags String[]        // ["beginner", "advanced", "injured", etc]
+  
+  // Status
+  isActive         Boolean         @default(true)
+  isDefault        Boolean         @default(false)
+  priority         Int             @default(0)
+  
+  // Usage tracking
+  usageCount       Int             @default(0)
+  successRate      Float?
+  
+  // Metadata
+  createdBy        String?
+  approvedBy       String?
+  notes            String?         @db.Text
+  
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  
+  @@index([category, isActive])
+  @@index([targetCountries])
+}
+
+// ──────────────────────────────────────
+// CULTURAL & REGIONAL PREFERENCES
+// ──────────────────────────────────────
+
+model CulturalProfile {
+  id               String   @id @default(cuid())
+  countryCode      String   @unique // ISO 3166-1 alpha-2
+  countryName      String
+  
+  // Dietary preferences
+  commonCuisines   CuisineType[]
+  commonIngredients String[]
+  avoidedFoods     String[]
+  mealTimings      Json     // {breakfast: "7:00", lunch: "13:00", dinner: "20:00"}
+  
+  // Training preferences
+  popularExercises String[]
+  culturalConsiderations String[] @db.Text
+  
+  // Language & communication
+  primaryLanguage  String
+  secondaryLanguages String[]
+  communicationStyle String? // "formal", "casual", "motivational"
+  
+  // Measurement preferences
+  useMetric        Boolean  @default(true)
+  currency         String   @default("USD")
+  
+  // AI behavior
+  aiPersonaStyle   String?  // "technical", "friendly", "motivational"
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  @@index([countryCode])
+}
+
+// ──────────────────────────────────────
+// DATA IMPORT TRACKING
+// ──────────────────────────────────────
+
+enum ImportStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  PARTIAL
+}
+
+model DataImport {
+  id               String       @id @default(cuid())
+  source           String       // "exercisedb", "longhaul", "ethiopian-recipes", etc
+  sourceUrl        String?
+  importType       String       // "exercises", "recipes", "meals"
+  
+  status           ImportStatus @default(PENDING)
+  
+  // Statistics
+  totalRecords     Int          @default(0)
+  successCount     Int          @default(0)
+  failureCount     Int          @default(0)
+  duplicateCount   Int          @default(0)
+  
+  // Error tracking
+  errors           Json?        // Array of error messages
+  
+  // Metadata
+  startedAt        DateTime?
+  completedAt      DateTime?
+  importedBy       String?
+  
+  createdAt        DateTime     @default(now())
+  
+  @@index([source, status])
+  @@index([importType])
+}

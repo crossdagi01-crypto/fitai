@@ -1,12 +1,11 @@
-import { auth } from '@clerk/nextjs/server';
+// FitLife AI Landing Page
 import { redirect } from 'next/navigation';
+import { auth } from '@/lib/auth';
 
-export default async function Page() {
-  const { userId } = await auth();
-
-  if (!userId) {
-    return redirect('/auth/sign-in');
-  } else {
-    redirect('/dashboard/overview');
+export default async function RootPage() {
+  const session = await auth();
+  if (session?.user) {
+    redirect('/dashboard');
   }
+  redirect('/auth/sign-in');
 }

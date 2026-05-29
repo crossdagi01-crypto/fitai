@@ -738,6 +738,7 @@ export default function DemoForm() {
                         <field.FieldLabel htmlFor={field.name}>Favorite Color</field.FieldLabel>
                         <div className='flex items-center gap-3'>
                           <input
+                            aria-label='Color picker'
                             id={field.name}
                             type='color'
                             value={field.state.value}

@@ -1,144 +1,101 @@
 'use client';
 
-import { Bar, BarChart, XAxis } from 'recharts';
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent
 } from '@/components/ui/chart';
-import { Badge } from '@/components/ui/badge';
-import { Icons } from '@/components/icons';
+import { Calendar } from 'lucide-react';
 
-const chartData = [
-  { month: 'January', desktop: 186, mobile: 80 },
-  { month: 'February', desktop: 305, mobile: 200 },
-  { month: 'March', desktop: 237, mobile: 120 },
-  { month: 'April', desktop: 73, mobile: 190 },
-  { month: 'May', desktop: 209, mobile: 130 },
-  { month: 'June', desktop: 214, mobile: 140 }
+const defaultData = [
+  { month: 'Jan', premium: 186, free: 80 },
+  { month: 'Feb', premium: 305, free: 200 },
+  { month: 'Mar', premium: 237, free: 120 },
+  { month: 'Apr', premium: 73, free: 190 },
+  { month: 'May', premium: 209, free: 130 },
+  { month: 'Jun', premium: 214, free: 140 }
 ];
 
 const chartConfig = {
-  desktop: {
-    label: 'Desktop',
-    color: 'var(--chart-1)'
-  },
-  mobile: {
-    label: 'Mobile',
-    color: 'var(--chart-2)'
-  }
+  premium: { label: 'Premium', color: 'var(--chart-1)' },
+  free: { label: 'Free', color: 'var(--chart-2)' }
 } satisfies ChartConfig;
 
-export function BarGraph() {
+export function BarGraph({
+  data = defaultData,
+  title = 'Client Signups',
+  subTitle = 'Last 6 months breakdown',
+  timeframeLabel = 'Bi-Annual'
+}: {
+  data?: { month: string; premium: number; free: number }[];
+  title?: string;
+  subTitle?: string;
+  timeframeLabel?: string;
+}) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          Bar Chart - Multiple
-          <Badge variant='outline'>
-            <Icons.trendingDown />
-            -5.2%
-          </Badge>
-        </CardTitle>
-        <CardDescription>January - June 2025</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ChartContainer config={chartConfig}>
-          <BarChart accessibilityLayer data={chartData}>
-            <rect
-              x='0'
-              y='0'
-              width='100%'
-              height='85%'
-              fill='url(#default-multiple-pattern-dots)'
+    <div className='rounded-2xl border border-border/40 bg-card/60 backdrop-blur-sm overflow-hidden h-full flex flex-col justify-between'>
+      {/* Header */}
+      <div className='px-5 pt-5 pb-3 flex items-start justify-between gap-4'>
+        <div>
+          <p className='text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/60'>
+            {subTitle}
+          </p>
+          <h3 className='text-base font-bold text-foreground mt-0.5'>{title}</h3>
+        </div>
+        <div className='flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold bg-primary/5 text-primary border border-primary/10'>
+          <Calendar size={11} />
+          <span>{timeframeLabel}</span>
+        </div>
+      </div>
+
+      {/* Legend & Summary */}
+      <div className='px-5 pb-3 flex items-center gap-3'>
+        {Object.entries(chartConfig).map(([key, cfg]) => (
+          <div key={key} className='flex items-center gap-1.5'>
+            <span className='w-2 h-2 rounded-sm' style={{ background: cfg.color }} />
+            <span className='text-[11px] text-muted-foreground/70 font-medium'>{cfg.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Chart */}
+      <div className='px-2 pb-4 flex-1 flex items-end'>
+        <ChartContainer config={chartConfig} className='h-[200px] w-full'>
+          <BarChart
+            data={data}
+            margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
+            barGap={5}
+            barSize={10}
+          >
+            <CartesianGrid
+              vertical={false}
+              stroke='hsl(var(--border))'
+              strokeOpacity={0.4}
+              strokeDasharray='3 6'
             />
-            <defs>
-              <DottedBackgroundPattern />
-            </defs>
             <XAxis
               dataKey='month'
               tickLine={false}
-              tickMargin={10}
               axisLine={false}
-              tickFormatter={(value) => value.slice(0, 3)}
+              tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', opacity: 0.6 }}
+              tickFormatter={(v) => v.slice(0, 3)}
+            />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', opacity: 0.6 }}
             />
             <ChartTooltip
-              cursor={false}
-              content={<ChartTooltipContent indicator='dashed' hideLabel />}
+              cursor={{ fill: 'hsl(var(--muted))', opacity: 0.15 }}
+              content={<ChartTooltipContent indicator='dot' />}
             />
-            <Bar
-              dataKey='desktop'
-              color='var(--chart-1)'
-              fill='var(--color-desktop)'
-              shape={<CustomHatchedBar isHatched={false} />}
-              radius={4}
-            />
-            <Bar
-              dataKey='mobile'
-              fill='var(--color-mobile)'
-              shape={<CustomHatchedBar />}
-              radius={4}
-            />
+            <Bar dataKey='premium' fill='var(--chart-1)' radius={[4, 4, 0, 0]} />
+            <Bar dataKey='free' fill='var(--chart-2)' radius={[4, 4, 0, 0]} />
           </BarChart>
         </ChartContainer>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
-
-const CustomHatchedBar = (
-  props: React.SVGProps<SVGRectElement> & {
-    dataKey?: string;
-    isHatched?: boolean;
-  }
-) => {
-  const { fill, x, y, width, height, dataKey } = props;
-
-  const isHatched = props.isHatched ?? true;
-
-  return (
-    <>
-      <rect
-        rx={4}
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        stroke='none'
-        fill={isHatched ? `url(#hatched-bar-pattern-${dataKey})` : fill}
-      />
-      <defs>
-        <pattern
-          key={dataKey}
-          id={`hatched-bar-pattern-${dataKey}`}
-          x='0'
-          y='0'
-          width='5'
-          height='5'
-          patternUnits='userSpaceOnUse'
-          patternTransform='rotate(-45)'
-        >
-          <rect width='10' height='10' opacity={0.5} fill={fill}></rect>
-          <rect width='1' height='10' fill={fill}></rect>
-        </pattern>
-      </defs>
-    </>
-  );
-};
-const DottedBackgroundPattern = () => {
-  return (
-    <pattern
-      id='default-multiple-pattern-dots'
-      x='0'
-      y='0'
-      width='10'
-      height='10'
-      patternUnits='userSpaceOnUse'
-    >
-      <circle className='dark:text-muted/40 text-muted' cx='2' cy='2' r='1' fill='currentColor' />
-    </pattern>
-  );
-};

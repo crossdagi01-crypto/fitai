@@ -1,91 +1,143 @@
 'use client';
 
-import { LabelList, Pie, PieChart } from 'recharts';
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label, Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent
 } from '@/components/ui/chart';
-import { Badge } from '@/components/ui/badge';
-import { Icons } from '@/components/icons';
+import { Target } from 'lucide-react';
 
-const chartData = [
-  { browser: 'chrome', visitors: 275, fill: 'var(--color-chrome)' },
-  { browser: 'safari', visitors: 200, fill: 'var(--color-safari)' },
-  { browser: 'firefox', visitors: 187, fill: 'var(--color-firefox)' },
-  { browser: 'edge', visitors: 173, fill: 'var(--color-edge)' },
-  { browser: 'other', visitors: 90, fill: 'var(--color-other)' }
+const defaultData = [
+  { goal: 'Muscle Gain', count: 275, fill: 'var(--chart-1)' },
+  { goal: 'Weight Loss', count: 200, fill: 'var(--chart-2)' },
+  { goal: 'Healthy / Fit', count: 187, fill: 'var(--chart-3)' },
+  { goal: 'Weight Gain', count: 173, fill: 'var(--chart-4)' }
 ];
 
 const chartConfig = {
-  visitors: {
-    label: 'Visitors'
-  },
-  chrome: {
-    label: 'Chrome',
-    color: 'var(--chart-1)'
-  },
-  safari: {
-    label: 'Safari',
-    color: 'var(--chart-2)'
-  },
-  firefox: {
-    label: 'Firefox',
-    color: 'var(--chart-3)'
-  },
-  edge: {
-    label: 'Edge',
-    color: 'var(--chart-4)'
-  },
-  other: {
-    label: 'Other',
-    color: 'var(--chart-5)'
-  }
+  count: { label: 'Clients' },
+  muscle_gain: { label: 'Muscle Gain', color: 'var(--chart-1)' },
+  weight_loss: { label: 'Weight Loss', color: 'var(--chart-2)' },
+  healthy: { label: 'Healthy / Fit', color: 'var(--chart-3)' },
+  weight_gain: { label: 'Weight Gain', color: 'var(--chart-4)' }
 } satisfies ChartConfig;
 
-export function PieGraph() {
+export function PieGraph({
+  data = defaultData
+}: {
+  data?: { goal: string; count: number; fill: string }[];
+}) {
+  const total = data.reduce((sum, item) => sum + item.count, 0);
+
+  // Map database categories to dynamic display keys
+  const getGoalColor = (goal: string) => {
+    const clean = goal.toLowerCase();
+    if (clean.includes('muscle')) return 'var(--chart-1)';
+    if (clean.includes('loss')) return 'var(--chart-2)';
+    if (clean.includes('healthy') || clean.includes('fit')) return 'var(--chart-3)';
+    return 'var(--chart-4)';
+  };
+
   return (
-    <Card className='flex h-full flex-col'>
-      <CardHeader className='items-center pb-0'>
-        <CardTitle>
-          Pie Chart
-          <Badge variant='outline'>
-            <Icons.trendingUp />
-            +5.2%
-          </Badge>
-        </CardTitle>
-        <CardDescription>January - June 2024</CardDescription>
-      </CardHeader>
-      <CardContent className='flex flex-1 items-center justify-center pb-0'>
-        <ChartContainer
-          config={chartConfig}
-          className='[&_.recharts-text]:fill-background mx-auto aspect-square max-h-[300px] min-h-[250px]'
-        >
-          <PieChart>
-            <ChartTooltip content={<ChartTooltipContent nameKey='visitors' hideLabel />} />
-            <Pie
-              data={chartData}
-              innerRadius={30}
-              dataKey='visitors'
-              radius={10}
-              cornerRadius={8}
-              paddingAngle={4}
-            >
-              <LabelList
-                dataKey='visitors'
-                stroke='none'
-                fontSize={12}
-                fontWeight={500}
-                fill='currentColor'
-                formatter={(value: number) => value.toString()}
-              />
-            </Pie>
-          </PieChart>
-        </ChartContainer>
-      </CardContent>
-    </Card>
+    <div className='rounded-2xl border border-border/40 bg-card/60 backdrop-blur-sm overflow-hidden h-full flex flex-col justify-between'>
+      {/* Header */}
+      <div className='px-5 pt-5 pb-3 flex items-start justify-between gap-4'>
+        <div>
+          <p className='text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/60'>
+            Target Breakdown
+          </p>
+          <h3 className='text-base font-bold text-foreground mt-0.5'>Goal Distribution</h3>
+        </div>
+        <div className='flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold bg-emerald-500/10 text-emerald-400'>
+          <Target size={11} />
+          <span>Active</span>
+        </div>
+      </div>
+
+      <div className='flex-1 flex flex-col sm:flex-row items-center justify-center p-4 gap-4'>
+        {/* Chart Container */}
+        <div className='relative w-[160px] h-[160px]'>
+          <ChartContainer
+            config={chartConfig}
+            className='w-full h-full aspect-square [&_.recharts-text]:fill-foreground'
+          >
+            <PieChart>
+              <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
+              <Pie
+                data={data}
+                dataKey='count'
+                nameKey='goal'
+                innerRadius={55}
+                outerRadius={75}
+                paddingAngle={3}
+                stroke='transparent'
+              >
+                {data.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={getGoalColor(entry.goal)} />
+                ))}
+                <Label
+                  content={({ viewBox }) => {
+                    if (viewBox && 'cx' in viewBox && 'cy' in viewBox) {
+                      return (
+                        <text
+                          x={viewBox.cx}
+                          y={viewBox.cy}
+                          textAnchor='middle'
+                          dominantBaseline='middle'
+                        >
+                          <tspan
+                            x={viewBox.cx}
+                            y={viewBox.cy}
+                            className='fill-foreground text-xl font-extrabold tracking-tight'
+                          >
+                            {total}
+                          </tspan>
+                          <tspan
+                            x={viewBox.cx}
+                            y={(viewBox.cy || 0) + 16}
+                            className='fill-muted-foreground text-[10px] font-medium uppercase tracking-wider'
+                          >
+                            Clients
+                          </tspan>
+                        </text>
+                      );
+                    }
+                  }}
+                />
+              </Pie>
+            </PieChart>
+          </ChartContainer>
+        </div>
+
+        {/* Custom Legend details for beautiful mobile look */}
+        <div className='flex-1 flex flex-col gap-2 w-full sm:w-auto'>
+          {data.map((item, idx) => {
+            const pct = total > 0 ? ((item.count / total) * 100).toFixed(0) : '0';
+            return (
+              <div
+                key={idx}
+                className='flex items-center justify-between gap-3 text-xs border-b border-border/10 pb-1.5 last:border-0 last:pb-0'
+              >
+                <div className='flex items-center gap-2 min-w-0'>
+                  <span
+                    className='w-2.5 h-2.5 rounded-full shrink-0'
+                    style={{ background: getGoalColor(item.goal) }}
+                  />
+                  <span className='text-muted-foreground font-medium truncate'>{item.goal}</span>
+                </div>
+                <div className='flex items-center gap-1.5 shrink-0'>
+                  <span className='font-bold text-foreground tabular-nums'>{item.count}</span>
+                  <span className='text-[10px] font-semibold text-muted-foreground/60 tabular-nums'>
+                    ({pct}%)
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }

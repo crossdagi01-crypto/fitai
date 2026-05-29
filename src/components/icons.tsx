@@ -87,7 +87,12 @@ import {
   IconUsers,
   IconVideo,
   IconCrown,
-  IconX
+  IconX,
+  IconActivity,
+  IconZoomIn,
+  IconZoomOut,
+  IconRotate,
+  IconRefresh
 } from '@tabler/icons-react';
 
 export type Icon = React.ComponentType<IconProps>;
@@ -189,6 +194,7 @@ export const Icons = {
   product: IconBox,
   pro: IconCrown,
   exclusive: IconStar,
+  star: IconStar,
   sparkles: IconSparkles,
   badgeCheck: IconRosetteDiscountCheck,
   lock: IconLock,
@@ -219,5 +225,10 @@ export const Icons = {
   slash: IconSlash,
   calendar: IconCalendar,
   galleryVerticalEnd: IconStack2,
-  moreHorizontal: IconDots
+  moreHorizontal: IconDots,
+  activity: IconActivity,
+  zoomIn: IconZoomIn,
+  zoomOut: IconZoomOut,
+  rotate: IconRotate,
+  refresh: IconRefresh
 };
