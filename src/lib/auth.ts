@@ -29,7 +29,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     GoogleProvider({
       clientId: process.env.AUTH_GOOGLE_ID || 'placeholder-id',
-      clientSecret: process.env.AUTH_GOOGLE_SECRET || 'placeholder-secret'
+      clientSecret: process.env.AUTH_GOOGLE_SECRET || 'placeholder-secret',
+      allowDangerousEmailAccountLinking: true,
+      authorization: {
+        params: {
+          prompt: 'consent',
+          access_type: 'offline',
+          response_type: 'code'
+        }
+      }
     }),
     CredentialsProvider({
       name: 'credentials',
