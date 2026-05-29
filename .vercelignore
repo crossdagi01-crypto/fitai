@@ -1,2 +1,35 @@
-# Exclude cleanup/reference files from Vercel build
+# Dependency folders
+node_modules/
+.pnp
+.pnp.js
+
+# Build and cache outputs
+.next/
+out/
+build/
+.vercel
+*.tsbuildinfo
+
+# Environmental variables and keys
+.env*
+.env*.local
+.env.sentry-build-plugin
+
+# Temporary and local development files
+scratch/
+temp-repos/
 __CLEANUP__
+.git/
+.husky/
+
+# Debug and telemetry logs
+*.log*
+npm-debug.log*
+
+# Images and screenshots in root directory
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+!public/
