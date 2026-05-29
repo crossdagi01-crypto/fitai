@@ -1,0 +1,20 @@
+URL: http://localhost:51448/
+TITLE: Browser
+
+BODY TEXT:
+WELCOME TO
+Antigravity Browser Control
+
+Preview
+
+Getting Started
+
+The agent can click, scroll, type, and navigate web pages automatically. While working, it displays an overlay showing its progress and provides controls to stop execution if you need to intervene.
+
+Simply return to your Antigravity conversation, and the browser will be used automatically when appropriate.
+
+Example Use Cases
+Iterating on website designs and implementations
+Quality assurance testing
+Monitoring dashboards
+Automating routine tasks like rerunning CI
