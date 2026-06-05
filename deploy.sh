@@ -37,7 +37,7 @@ if [ -d "node_modules" ] && [ ! -L "node_modules" ]; then
 fi
 
 echo "Running npm install..."
-npm install --production=false
+npm install --production=false --legacy-peer-deps
 
 echo "Running npm run build..."
 npm run build
