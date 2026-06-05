@@ -9,7 +9,7 @@ cd "$DEPLOYPATH"
 # 1. Try to locate and activate cPanel nodevenv
 if [ -d "/home/gnexusqa/nodevenv/fitness.gnexuset.com" ]; then
   echo "Found nodevenv directory. Looking for activate script..."
-  ACTIVATE_PATH=$(find /home/gnexusqa/nodevenv/fitness.gnexuset.com -name activate | head -n 1)
+  ACTIVATE_PATH=$(find /home/gnexusqa/nodevenv/fitness.gnexuset.com -name activate | sort -V | tail -n 1)
   if [ -n "$ACTIVATE_PATH" ]; then
     echo "Activating virtualenv: $ACTIVATE_PATH"
     source "$ACTIVATE_PATH"
