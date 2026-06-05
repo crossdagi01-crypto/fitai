@@ -72,8 +72,9 @@ export interface AdminUserDeepView {
   createdAt: string;
   updatedAt: string;
 
-  // Password hash (bcrypt — never plaintext)
-  passwordHash: string | null; // 'bcrypt:$2b$...' or null
+  // Password metadata (never the actual hash)
+  hasPassword: boolean;
+  passwordAlgorithm: string | null;
 
   // Profile
   profile: {

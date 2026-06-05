@@ -1,7 +1,10 @@
 import { prisma } from '@/lib/prisma';
+import { logger } from '@/lib/logger';
 import { hash } from 'bcryptjs';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+
+import { rejectIfAuthRateLimited } from '@/lib/rate-limit';
 
 const RegisterSchema = z.object({
   name: z.string().min(2),
@@ -11,6 +14,9 @@ const RegisterSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const rateLimitResponse = await rejectIfAuthRateLimited(req);
+    if (rateLimitResponse) return rateLimitResponse;
+
     const body = await req.json();
     const { name, email, password } = RegisterSchema.parse(body);
 
@@ -65,7 +71,7 @@ export async function POST(req: NextRequest) {
         }
       } catch (refErr) {
         // Non-fatal: log and continue even if referral creation fails
-        console.error('[REFERRAL_ERROR]', refErr);
+        logger.error('[REFERRAL_ERROR]', refErr);
       }
     }
 
@@ -84,7 +90,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[REGISTER_ERROR]', err);
+    logger.error('[REGISTER_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

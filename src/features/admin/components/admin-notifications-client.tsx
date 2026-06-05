@@ -369,6 +369,7 @@ export function AdminNotificationsClient() {
                           </span>
                           <button
                             type='button'
+                            aria-label={`Remove action: ${act.label}`}
                             onClick={() => handleRemoveAction(index)}
                             className='text-red-400 hover:text-red-300'
                           >

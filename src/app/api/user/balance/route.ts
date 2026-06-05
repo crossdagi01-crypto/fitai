@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { reconcileUserWallet } from '@/lib/security';
 
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
     const reconciliation = await reconcileUserWallet(session.user.id);
 
     if (!reconciliation.success) {
-      console.error(
+      logger.error(
         `[ANTI_FRAUD_LOCKOUT] Reconciled wallet mismatch for user ${session.user.id}. Reconciled ledger sum: ${reconciliation.reconciledBalance} ETB. Stored balance: ${reconciliation.actualBalance} ETB. Locking wallet operations.`
       );
 
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ balance: reconciliation.actualBalance });
   } catch (err) {
-    console.error('[GET_USER_BALANCE_ERROR]', err);
+    logger.error('[GET_USER_BALANCE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to retrieve balance' }, { status: 500 });
   }
 }

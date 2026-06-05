@@ -66,13 +66,13 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
     const label = group.label?.toLowerCase();
     const role = userRole?.toLowerCase();
     if (label === 'client') {
-      return role === 'client' || role === 'admin';
+      return role === 'client' || role === 'admin' || role === 'partner';
     }
     if (label === 'admin') {
       return role === 'admin';
     }
     if (label === 'partner') {
-      return role === 'partner';
+      return role === 'partner' || role === 'admin';
     }
     return true;
   });
@@ -119,6 +119,11 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
               {group.items.map((item) => {
                 // Hide role-restricted items from users without that role
                 if (item.access?.role && item.access.role.toUpperCase() !== userRole) {
+                  return null;
+                }
+
+                // Hide client-level 'Invite & Earn' if user is already a partner
+                if (item.title === 'Invite & Earn' && userRole === 'PARTNER') {
                   return null;
                 }
 
@@ -230,6 +235,10 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
                   <DropdownMenuItem onClick={() => router.push('/dashboard/profile')}>
                     <Icons.account className='mr-2 h-4 w-4' />
                     Profile & Goals
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/dashboard/partner')}>
+                    <Icons.workspace className='mr-2 h-4 w-4' />
+                    Invite & Earn
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => router.push('/dashboard/notifications')}>
                     <Icons.notification className='mr-2 h-4 w-4' />

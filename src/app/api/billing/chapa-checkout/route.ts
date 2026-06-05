@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getChapa } from '@/lib/chapa/client';
 import { PLAN_PRICING, type SubscriptionPlanKey } from '@/lib/pricing';
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
         }
       ];
 
-      console.log(
+      logger.info(
         `Chapa Split Payment configured: Partner ${partner.id} receives ${(commissionRate * 100).toFixed(1)}% of ${planConfig.etbPrice} ETB`
       );
     }
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
         provider: 'chapa',
         eventType: 'checkout',
         amount: planConfig.etbPrice,
+        amountCents: Math.round(planConfig.etbPrice * 100),
         currency: 'ETB',
         externalId: txRef,
         month: currentMonth
@@ -94,7 +96,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[CHAPA_CHECKOUT_ERROR]', err);
+    logger.error('[CHAPA_CHECKOUT_ERROR]', err);
     return NextResponse.json({ error: 'Failed to create Chapa checkout session' }, { status: 500 });
   }
 }

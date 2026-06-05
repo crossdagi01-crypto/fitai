@@ -1,6 +1,8 @@
 import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { generateTrainingProgram } from '@/lib/ai/training-program-generator';
+import { rejectIfAiRateLimited } from '@/lib/rate-limit';
 import { NextResponse } from 'next/server';
 
 export async function POST() {
@@ -9,6 +11,9 @@ export async function POST() {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const rateLimitResponse = await rejectIfAiRateLimited(session.user.id);
+    if (rateLimitResponse) return rateLimitResponse;
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
@@ -122,7 +127,7 @@ export async function POST() {
       endDate
     });
   } catch (err) {
-    console.error('[TRAINING_GENERATE_ERROR]', err);
+    logger.error('[TRAINING_GENERATE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to generate training program' }, { status: 500 });
   }
 }

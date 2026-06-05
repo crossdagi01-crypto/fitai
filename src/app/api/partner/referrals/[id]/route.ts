@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getReferralDeepDive } from '@/features/partner/api/service';
+import { logger } from '@/lib/logger';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const deepDive = await getReferralDeepDive(id, session.user.id);
     return NextResponse.json(deepDive);
   } catch (err: any) {
-    console.error('[REFERRAL_DEEPDIVE_GET_ERROR]', err);
+    logger.error('[REFERRAL_DEEPDIVE_GET_ERROR]', err);
     return NextResponse.json(
       { error: err.message || 'Failed to retrieve referral details' },
       { status: 500 }
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       shareProgressConsent: updatedReferral.shareProgressConsent
     });
   } catch (err: any) {
-    console.error('[REFERRAL_CONSENT_POST_ERROR]', err);
+    logger.error('[REFERRAL_CONSENT_POST_ERROR]', err);
     return NextResponse.json(
       { error: err.message || 'Failed to update referral consent' },
       { status: 500 }

@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { submitPartnershipApplication } from '@/lib/partnership-program';
 import { z } from 'zod';
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
     if (err.message === 'User already has a partner account') {
       return NextResponse.json({ error: err.message }, { status: 409 });
     }
-    console.error('[PARTNER_APPLY_ERROR]', err);
+    logger.error('[PARTNER_APPLY_ERROR]', err);
     return NextResponse.json({ error: 'Failed to submit application' }, { status: 500 });
   }
 }
@@ -73,7 +74,7 @@ export async function GET(_req: NextRequest) {
 
     return NextResponse.json({ application });
   } catch (err) {
-    console.error('[PARTNER_APPLY_GET_ERROR]', err);
+    logger.error('[PARTNER_APPLY_GET_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

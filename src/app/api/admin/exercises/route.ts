@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest) {
       }
     });
   } catch (error: any) {
-    console.error('[EXERCISES_GET_ERROR]', error);
+    logger.error('[EXERCISES_GET_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to fetch exercises' },
       { status: 500 }
@@ -157,14 +158,14 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    console.log('[EXERCISE_CREATED]', exercise.id);
+    logger.info('[EXERCISE_CREATED]', { id: exercise.id });
 
     return NextResponse.json({
       success: true,
       exercise
     });
   } catch (error: any) {
-    console.error('[EXERCISE_CREATE_ERROR]', error);
+    logger.error('[EXERCISE_CREATE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to create exercise' },
       { status: 500 }
@@ -230,14 +231,14 @@ export async function PUT(req: NextRequest) {
       data: dataToUpdate
     });
 
-    console.log('[EXERCISE_UPDATED]', exercise.id);
+    logger.info('[EXERCISE_UPDATED]', { id: exercise.id });
 
     return NextResponse.json({
       success: true,
       exercise
     });
   } catch (error: any) {
-    console.error('[EXERCISE_UPDATE_ERROR]', error);
+    logger.error('[EXERCISE_UPDATE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to update exercise' },
       { status: 500 }
@@ -279,14 +280,14 @@ export async function DELETE(req: NextRequest) {
       await prisma.exercise.delete({
         where: { id }
       });
-      console.log('[EXERCISE_DELETED_HARD]', id);
+      logger.info('[EXERCISE_DELETED_HARD]', { id });
     } else {
       // Soft delete
       await prisma.exercise.update({
         where: { id },
         data: { isActive: false }
       });
-      console.log('[EXERCISE_DELETED_SOFT]', id);
+      logger.info('[EXERCISE_DELETED_SOFT]', { id });
     }
 
     return NextResponse.json({
@@ -294,7 +295,7 @@ export async function DELETE(req: NextRequest) {
       message: hardDelete ? 'Exercise permanently deleted' : 'Exercise deactivated'
     });
   } catch (error: any) {
-    console.error('[EXERCISE_DELETE_ERROR]', error);
+    logger.error('[EXERCISE_DELETE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to delete exercise' },
       { status: 500 }

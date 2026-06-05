@@ -7,6 +7,7 @@ import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdCampaigns, createAdCampaign } from '@/features/admin/api/service';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 
 const createAdCampaignSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -27,7 +28,7 @@ export async function GET() {
     const campaigns = await getAdCampaigns();
     return NextResponse.json(campaigns);
   } catch (err) {
-    console.error('[ADMIN_GET_ADS_ERROR]', err);
+    logger.error('[ADMIN_GET_ADS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch ad campaigns' }, { status: 500 });
   }
 }
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(campaign, { status: 201 });
   } catch (err) {
-    console.error('[ADMIN_CREATE_AD_ERROR]', err);
+    logger.error('[ADMIN_CREATE_AD_ERROR]', err);
     return NextResponse.json({ error: 'Failed to create ad campaign' }, { status: 500 });
   }
 }

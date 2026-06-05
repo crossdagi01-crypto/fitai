@@ -3,9 +3,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CustomIcons } from '@/components/custom-icons';
+import Link from 'next/link';
 
 interface PlanItem {
   id: string;
+  type?: 'meal' | 'training';
   userId: string;
   userName: string;
   userEmail: string;
@@ -24,6 +26,13 @@ const STATUS_COLORS: Record<string, string> = {
   APPROVED: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  PENDING_REVIEW: 'Pending',
+  FLAGGED: 'Flagged',
+  UNDER_REVIEW: 'Under Review',
+  APPROVED: 'Approved'
+};
+
 export function AdminReviewQueue({ plans }: { plans: PlanItem[] }) {
   return (
     <Card>
@@ -32,7 +41,15 @@ export function AdminReviewQueue({ plans }: { plans: PlanItem[] }) {
           <span className='flex items-center gap-1.5'>
             <CustomIcons.Clipboard size={16} /> Plan Review Queue
           </span>
-          <Badge variant='secondary'>{plans.length}</Badge>
+          <div className='flex items-center gap-2'>
+            <Badge variant='secondary'>{plans.length}</Badge>
+            <Link
+              href='/dashboard/admin/reviews'
+              className='text-[11px] text-muted-foreground hover:text-foreground transition-colors'
+            >
+              View all →
+            </Link>
+          </div>
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -44,19 +61,36 @@ export function AdminReviewQueue({ plans }: { plans: PlanItem[] }) {
           </div>
         ) : (
           <div className='space-y-2 max-h-80 overflow-y-auto pr-1'>
-            {plans.map((plan) => (
+            {plans.slice(0, 20).map((plan) => (
               <div key={plan.id} className='rounded-lg border bg-muted/20 p-3 space-y-2'>
                 <div className='flex items-center justify-between'>
                   <div>
-                    <p className='text-sm font-semibold'>{plan.userName}</p>
+                    <div className='flex items-center gap-1.5'>
+                      <p className='text-sm font-semibold'>{plan.userName}</p>
+                      {plan.type && (
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                            plan.type === 'training'
+                              ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
+                              : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                          }`}
+                        >
+                          {plan.type === 'training' ? '🏋️ Training' : '🥗 Meal'}
+                        </span>
+                      )}
+                    </div>
                     <p className='text-xs text-muted-foreground'>{plan.userEmail}</p>
                   </div>
                   <Badge className={STATUS_COLORS[plan.status] ?? 'bg-muted text-muted-foreground'}>
-                    {plan.status.replace('_', ' ')}
+                    {STATUS_LABEL[plan.status] ?? plan.status.replace('_', ' ')}
                   </Badge>
                 </div>
                 <div className='flex gap-3 text-xs text-muted-foreground'>
-                  <span>Week {plan.weekNumber}</span>
+                  {plan.type === 'training' ? (
+                    <span>{plan.weekNumber}-week program</span>
+                  ) : (
+                    <span>Week {plan.weekNumber}</span>
+                  )}
                   {plan.totalKcal && <span>{plan.totalKcal} kcal</span>}
                   <span>{new Date(plan.createdAt).toLocaleDateString()}</span>
                 </div>

@@ -6,6 +6,7 @@
 
 import { auth } from '@/lib/auth';
 import { initiateChapaPayment, verifyChapaPayment, getChapaPricingTiers } from '@/lib/chapa/client';
+import { logger } from '@/lib/logger';
 
 export async function POST(request: Request) {
   try {
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
 
     return Response.json(payment);
   } catch (error) {
-    console.error('[API] Chapa subscribe error:', error);
+    logger.error('[API] Chapa subscribe error:', error);
     return Response.json({ error: 'Payment initialization failed' }, { status: 500 });
   }
 }
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
     const result = await verifyChapaPayment(tx_ref);
     return Response.json(result);
   } catch (error) {
-    console.error('[API] Chapa verify error:', error);
+    logger.error('[API] Chapa verify error:', error);
     return Response.json({ error: 'Verification failed' }, { status: 500 });
   }
 }

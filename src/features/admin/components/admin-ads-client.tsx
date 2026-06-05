@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -497,11 +498,15 @@ export function AdminAdsClient() {
                       <TableCell className='py-4'>
                         <div className='flex gap-4 items-center'>
                           {c.imageUrl ? (
-                            <img
-                              src={c.imageUrl}
-                              alt={c.title}
-                              className='h-10 w-16 object-cover rounded border border-zinc-800 bg-zinc-900 shrink-0'
-                            />
+                            <div className='relative h-10 w-16 rounded border border-zinc-800 bg-zinc-900 shrink-0 overflow-hidden'>
+                              <Image
+                                src={c.imageUrl}
+                                alt={c.title}
+                                fill
+                                unoptimized
+                                className='object-cover'
+                              />
+                            </div>
                           ) : (
                             <div className='h-10 w-16 bg-zinc-900 border border-zinc-800 rounded shrink-0 flex items-center justify-center text-zinc-700 text-xs'>
                               No image

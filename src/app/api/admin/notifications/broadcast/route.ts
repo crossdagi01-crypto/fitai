@@ -1,7 +1,8 @@
-/**
+﻿/**
  * POST /api/admin/notifications/broadcast — Broadcast a notification (ADMIN only)
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { broadcastNotification } from '@/features/admin/api/service';
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
       recipientCount: result.recipientCount
     });
   } catch (err) {
-    console.error('[ADMIN_BROADCAST_NOTIFICATION_ERROR]', err);
+    logger.error('[ADMIN_BROADCAST_NOTIFICATION_ERROR]', err);
     const message = err instanceof Error ? err.message : 'Failed to broadcast notification';
     return NextResponse.json({ error: message }, { status: 500 });
   }

@@ -336,7 +336,7 @@ function InteractivePlanRenderer({ plan }: { plan: any }) {
             <div className='space-y-2'>
               {dailyMeals.length > 0 ? (
                 dailyMeals
-                  .sort((a, b) => a.mealNumber - b.mealNumber)
+                  .toSorted((a, b) => a.mealNumber - b.mealNumber)
                   .map((meal: any) => {
                     const isExpanded = expandedItem === meal.id;
                     return (

@@ -31,11 +31,45 @@ export default async function TrainingProgramPage() {
   });
 
   if (!program) {
+    const pendingProgram = await prisma.trainingProgram.findFirst({
+      where: {
+        userId: session.user.id,
+        status: { in: ['pending_review', 'under_review'] }
+      }
+    });
+
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { profile: { select: { id: true } } }
     });
     const hasProfile = !!user?.profile;
+
+    if (pendingProgram) {
+      return (
+        <PageContainer>
+          <div className='space-y-8'>
+            <div className='rounded-2xl border border-amber-500/20 bg-amber-500/5 p-6 md:p-8 text-center max-w-2xl mx-auto space-y-4 shadow-xs backdrop-blur-xs'>
+              <div className='mx-auto w-12 h-12 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500 animate-pulse'>
+                ⏱️
+              </div>
+              <h2 className='text-xl font-bold text-foreground'>Program Under Coach Review</h2>
+              <p className='text-sm text-muted-foreground leading-relaxed'>
+                Your newly generated training program (<strong>{pendingProgram.name}</strong>) is
+                currently in the review queue. Our certified coaching team is fine-tuning the
+                progressive overload targets and safety guidelines. You will receive a notification
+                as soon as it is active!
+              </p>
+              <div className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold'>
+                Status: Pending Approval
+              </div>
+            </div>
+            <div className='border-t border-border/10 pt-8'>
+              <FeaturedWorkoutShowcase />
+            </div>
+          </div>
+        </PageContainer>
+      );
+    }
 
     return (
       <PageContainer>

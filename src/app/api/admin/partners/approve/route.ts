@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import {
   approvePartnershipApplication,
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[ADMIN_PARTNER_APPROVE_ERROR]', err);
+    logger.error('[ADMIN_PARTNER_APPROVE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to process application' }, { status: 500 });
   }
 }
@@ -109,7 +110,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ applications, total, limit, offset });
   } catch (err) {
-    console.error('[ADMIN_PARTNER_APPROVE_GET_ERROR]', err);
+    logger.error('[ADMIN_PARTNER_APPROVE_GET_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

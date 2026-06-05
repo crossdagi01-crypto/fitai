@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getStrengthCurveAnalysis } from '@/lib/advanced-training';
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     const analysis = await getStrengthCurveAnalysis(session.user.id, exerciseId);
     return NextResponse.json({ success: true, ...analysis });
   } catch (err) {
-    console.error('[STRENGTH_CURVE_ERROR]', err);
+    logger.error('[STRENGTH_CURVE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to get strength curve analysis' }, { status: 500 });
   }
 }

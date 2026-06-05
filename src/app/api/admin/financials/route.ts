@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getChapa } from '@/lib/chapa/client';
@@ -69,9 +70,9 @@ export async function GET(req: NextRequest) {
       chapaBalance = await chapa.getBalance();
       liveChapaLogs = await chapa.getTransactions();
     } catch (apiErr) {
-      console.warn(
-        '[FINANCIALS_ROUTE_WARNING] Live Chapa API fetch failed, using fallback metrics:',
-        apiErr
+      logger.warn(
+        '[FINANCIALS_ROUTE_WARNING] Live Chapa API fetch failed, using fallback metrics',
+        { error: String(apiErr) }
       );
     }
 
@@ -124,7 +125,7 @@ export async function GET(req: NextRequest) {
       dbLedgerLogs: transactionsWithUser
     });
   } catch (err) {
-    console.error('[API_FINANCIALS_AGGREGATION_ERROR]', err);
+    logger.error('[API_FINANCIALS_AGGREGATION_ERROR]', err);
     return NextResponse.json(
       { error: 'Failed to aggregate financial statistics' },
       { status: 500 }

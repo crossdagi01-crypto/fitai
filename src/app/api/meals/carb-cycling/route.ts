@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getCarbCyclingPlan } from '@/lib/advanced-meal-planner';
 
@@ -13,7 +14,7 @@ export async function GET(_req: NextRequest) {
     const plan = await getCarbCyclingPlan(session.user.id);
     return NextResponse.json({ success: true, ...plan });
   } catch (err) {
-    console.error('[CARB_CYCLING_ERROR]', err);
+    logger.error('[CARB_CYCLING_ERROR]', err);
     return NextResponse.json({ error: 'Failed to get carb cycling plan' }, { status: 500 });
   }
 }

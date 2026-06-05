@@ -8,7 +8,7 @@ import { AdminReviewQueue } from '@/features/admin/components/admin-review-queue
 import { AdminClientTable } from '@/features/admin/components/admin-client-table';
 import Link from 'next/link';
 import { CustomIcons } from '@/components/custom-icons';
-import { IconCreditCard, IconSettings } from '@tabler/icons-react';
+import { IconCreditCard, IconSettings, IconArrowRight } from '@tabler/icons-react';
 
 export const metadata: Metadata = {
   title: 'Admin — FitLife AI',
@@ -20,33 +20,88 @@ export default async function AdminPage() {
   if (!session?.user?.id) redirect('/auth/sign-in');
   if (session.user.role !== 'ADMIN') redirect('/dashboard/overview');
 
-  const [totalUsers, activeSubscriptions, pendingReviews, recentUsers, pendingPlans] =
-    await Promise.all([
-      prisma.user.count({ where: { role: 'CLIENT' } }),
-      prisma.user.count({ where: { role: 'CLIENT', plan: { not: 'FREE' } } }),
-      prisma.planReview.count({ where: { status: 'PENDING' } }),
-      prisma.user.findMany({
-        where: { role: 'CLIENT' },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-        include: { profile: { select: { goal: true, onboardingComplete: true } } }
-      }),
-      prisma.mealPlan.findMany({
-        where: { status: { in: ['PENDING_REVIEW', 'FLAGGED'] } },
-        orderBy: { createdAt: 'desc' },
-        take: 20,
-        include: {
-          user: { select: { name: true, email: true } },
-          review: true
-        }
-      })
-    ]);
+  const [
+    totalUsers,
+    activeSubscriptions,
+    recentUsers,
+    pendingMealPlans,
+    pendingTrainingPrograms,
+    proUsers,
+    eliteUsers,
+    essentialUsers
+  ] = await Promise.all([
+    prisma.user.count({ where: { role: 'CLIENT' } }),
+    prisma.user.count({ where: { role: 'CLIENT', plan: { not: 'FREE' } } }),
+    prisma.user.findMany({
+      where: { role: 'CLIENT' },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      include: { profile: { select: { goal: true, onboardingComplete: true } } }
+    }),
+    // Meal plans needing review
+    prisma.mealPlan.findMany({
+      where: { status: { in: ['PENDING_REVIEW', 'FLAGGED', 'UNDER_REVIEW'] } },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: {
+        user: { select: { name: true, email: true } },
+        review: true
+      }
+    }),
+    // Training programs needing review
+    prisma.trainingProgram.findMany({
+      where: { status: { in: ['pending_review', 'flagged', 'under_review'] } },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: {
+        user: { select: { name: true, email: true } }
+      }
+    }),
+    prisma.user.count({ where: { role: 'CLIENT', plan: 'PRO' } }),
+    prisma.user.count({ where: { role: 'CLIENT', plan: 'ELITE' } }),
+    prisma.user.count({ where: { role: 'CLIENT', plan: 'ESSENTIAL' } })
+  ]);
 
-  // Monthly revenue (simplified)
-  const proUsers = await prisma.user.count({ where: { role: 'CLIENT', plan: 'PRO' } });
-  const eliteUsers = await prisma.user.count({ where: { role: 'CLIENT', plan: 'ELITE' } });
-  const essentialUsers = await prisma.user.count({ where: { role: 'CLIENT', plan: 'ESSENTIAL' } });
   const monthlyRevenue = proUsers * 29 + eliteUsers * 59 + essentialUsers * 14;
+
+  // Combine meal + training pending items for the review queue widget
+  const combinedPendingPlans = [
+    ...pendingMealPlans.map((p) => ({
+      id: p.id,
+      type: 'meal' as const,
+      userId: p.userId,
+      userName: p.user.name ?? 'Unknown',
+      userEmail: p.user.email,
+      weekNumber: p.weekNumber,
+      totalKcal: p.totalKcal,
+      status: p.status,
+      safetyWarnings: p.safetyWarnings,
+      safetyBlockers: p.safetyBlockers,
+      createdAt: p.createdAt.toISOString()
+    })),
+    ...pendingTrainingPrograms.map((p) => ({
+      id: p.id,
+      type: 'training' as const,
+      userId: p.userId,
+      userName: p.user.name ?? 'Unknown',
+      userEmail: p.user.email,
+      weekNumber: p.totalWeeks,
+      totalKcal: null,
+      status:
+        p.status === 'pending_review'
+          ? 'PENDING_REVIEW'
+          : p.status === 'flagged'
+            ? 'FLAGGED'
+            : p.status === 'under_review'
+              ? 'UNDER_REVIEW'
+              : p.status.toUpperCase(),
+      safetyWarnings: [],
+      safetyBlockers: [],
+      createdAt: p.createdAt.toISOString()
+    }))
+  ].toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const totalPendingReviews = combinedPendingPlans.length;
 
   const stats = [
     {
@@ -63,9 +118,9 @@ export default async function AdminPage() {
     },
     {
       label: 'Pending Reviews',
-      value: pendingReviews.toLocaleString(),
+      value: totalPendingReviews.toLocaleString(),
       icon: 'clipboard' as const,
-      color: 'from-amber-500/10'
+      color: totalPendingReviews > 0 ? 'from-amber-500/10' : 'from-green-500/10'
     },
     {
       label: 'MRR (est.)',
@@ -164,6 +219,36 @@ export default async function AdminPage() {
             </CardHeader>
             <CardContent className='space-y-2'>
               <Link
+                href='/dashboard/admin/reviews'
+                className='flex items-center justify-between p-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition-colors'
+              >
+                <div className='flex items-center gap-2.5'>
+                  <CustomIcons.Clipboard size={20} className='text-amber-500' />
+                  <div className='text-left'>
+                    <div className='text-xs font-bold'>Plan Reviews</div>
+                    <div className='text-[10px] text-muted-foreground'>
+                      {totalPendingReviews} pending · Meal &amp; Training
+                    </div>
+                  </div>
+                </div>
+                <IconArrowRight size={14} className='text-muted-foreground' />
+              </Link>
+              <Link
+                href='/dashboard/admin/clients'
+                className='flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/40 transition-colors'
+              >
+                <div className='flex items-center gap-2.5'>
+                  <CustomIcons.People size={20} />
+                  <div className='text-left'>
+                    <div className='text-xs font-bold'>Clients</div>
+                    <div className='text-[10px] text-muted-foreground'>
+                      Manage all platform users
+                    </div>
+                  </div>
+                </div>
+                <IconArrowRight size={14} className='text-muted-foreground' />
+              </Link>
+              <Link
                 href='/dashboard/admin/referral-manager'
                 className='flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/40 transition-colors'
               >
@@ -172,11 +257,11 @@ export default async function AdminPage() {
                   <div className='text-left'>
                     <div className='text-xs font-bold'>Referral Program</div>
                     <div className='text-[10px] text-muted-foreground'>
-                      Tiers, templates & quotas
+                      Tiers, templates &amp; quotas
                     </div>
                   </div>
                 </div>
-                <span className='text-xs text-muted-foreground'>→</span>
+                <IconArrowRight size={14} className='text-muted-foreground' />
               </Link>
               <Link
                 href='/dashboard/admin/settings'
@@ -186,10 +271,12 @@ export default async function AdminPage() {
                   <IconSettings size={20} />
                   <div className='text-left'>
                     <div className='text-xs font-bold'>AI Configuration</div>
-                    <div className='text-[10px] text-muted-foreground'>Cost rates & providers</div>
+                    <div className='text-[10px] text-muted-foreground'>
+                      Cost rates &amp; providers
+                    </div>
                   </div>
                 </div>
-                <span className='text-xs text-muted-foreground'>→</span>
+                <IconArrowRight size={14} className='text-muted-foreground' />
               </Link>
             </CardContent>
           </Card>
@@ -197,20 +284,7 @@ export default async function AdminPage() {
 
         {/* Review queue + client table */}
         <div className='grid gap-6 lg:grid-cols-2'>
-          <AdminReviewQueue
-            plans={pendingPlans.map((p) => ({
-              id: p.id,
-              userId: p.userId,
-              userName: p.user.name ?? 'Unknown',
-              userEmail: p.user.email,
-              weekNumber: p.weekNumber,
-              totalKcal: p.totalKcal,
-              status: p.status,
-              safetyWarnings: p.safetyWarnings,
-              safetyBlockers: p.safetyBlockers,
-              createdAt: p.createdAt.toISOString()
-            }))}
-          />
+          <AdminReviewQueue plans={combinedPendingPlans} />
           <AdminClientTable
             clients={recentUsers.map((u) => ({
               id: u.id,

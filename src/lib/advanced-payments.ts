@@ -77,6 +77,7 @@ export async function createSubscriptionWithRetry(
         provider: 'wallet',
         eventType: 'invoice_paid',
         amount: plan.usdPrice,
+        amountCents: Math.round(plan.usdPrice * 100),
         currency: 'USD',
         externalId,
         month: currentMonth
@@ -87,12 +88,14 @@ export async function createSubscriptionWithRetry(
   }
 
   // For stripe/chapa — record checkout intent, actual payment handled by webhook
+  const priceAmount = paymentMethod === 'chapa' ? plan.etbPrice : plan.usdPrice;
   await prisma.subscriptionEvent.create({
     data: {
       userId,
       provider: paymentMethod,
       eventType: 'checkout',
-      amount: paymentMethod === 'chapa' ? plan.etbPrice : plan.usdPrice,
+      amount: priceAmount,
+      amountCents: Math.round(priceAmount * 100),
       currency: paymentMethod === 'chapa' ? 'ETB' : 'USD',
       externalId,
       month: currentMonth
@@ -198,6 +201,7 @@ export async function addWalletCredits(
       provider: 'wallet',
       eventType: 'wallet_credit',
       amount,
+      amountCents: Math.round(amount * 100),
       currency: 'USD',
       externalId: `credit-${userId}-${Date.now()}`,
       month: new Date().toISOString().substring(0, 7)

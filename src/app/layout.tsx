@@ -9,6 +9,7 @@ import { cookies } from 'next/headers';
 import NextTopLoader from 'nextjs-toploader';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { PWAInstaller } from '@/components/pwa-installer';
+import { auth } from '@/lib/auth';
 import '../styles/globals.css';
 
 const META_THEME_COLORS = {
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const activeThemeValue = cookieStore.get('active_theme')?.value;
   const isValidTheme = THEMES.some((t) => t.value === activeThemeValue);
   const themeToApply = isValidTheme ? activeThemeValue! : DEFAULT_THEME;
+  const session = await auth();
 
   return (
     <html lang='en' suppressHydrationWarning data-theme={themeToApply}>
@@ -53,7 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             disableTransitionOnChange
             enableColorScheme
           >
-            <Providers activeThemeValue={themeToApply}>
+            <Providers activeThemeValue={themeToApply} session={session}>
               <Toaster />
               <PWAInstaller />
               {children}

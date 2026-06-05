@@ -1,4 +1,4 @@
-/**
+﻿/**
  * POST /api/admin/ai/system-prompt-preview
  *
  * Admin utility: preview the exact system prompt that will be generated
@@ -9,6 +9,7 @@
  *   { userId: string, taskType: AiTaskType }
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { buildClientContext } from '@/lib/ai/client-context-builder';
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
       activeLayers: promptResult.activeLayers
     });
   } catch (err) {
-    console.error('[SYSTEM_PROMPT_PREVIEW]', err);
+    logger.error('[SYSTEM_PROMPT_PREVIEW]', err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed to generate preview' },
       { status: 500 }

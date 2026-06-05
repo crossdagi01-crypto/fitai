@@ -215,7 +215,7 @@ export class GeminiKeyPoolManager {
       // Find the soonest rate-limit expiry to help caller decide wait time
       const soonest = this.keys
         .filter((k) => k.rateLimitUntil !== null)
-        .sort((a, b) => a.rateLimitUntil!.getTime() - b.rateLimitUntil!.getTime())[0];
+        .toSorted((a, b) => a.rateLimitUntil!.getTime() - b.rateLimitUntil!.getTime())[0];
 
       throw new GeminiPoolExhaustedError(
         soonest
@@ -228,7 +228,7 @@ export class GeminiKeyPoolManager {
 
     switch (this.strategy) {
       case 'least-used':
-        selected = candidates.sort((a, b) => a.totalRequests - b.totalRequests)[0];
+        selected = candidates.toSorted((a, b) => a.totalRequests - b.totalRequests)[0];
         break;
 
       case 'random':

@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 import { getMusclesForExercise, type MuscleGroup } from '@/lib/exercise-muscle-map';
@@ -153,7 +154,7 @@ export async function GET() {
       }
     });
   } catch (err) {
-    console.error('[WEEKLY_MUSCLES_ERROR]', err);
+    logger.error('[WEEKLY_MUSCLES_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

@@ -88,7 +88,7 @@ export async function generateAdaptiveTrainingProgram(
       totalWeeks: weeks,
       daysPerWeek: getWorkoutSplits(goal).length,
       startDate,
-      status: 'active',
+      status: 'pending_review',
       generalNotes: `${periodizationType} periodization, ${weeks} weeks`
     }
   });

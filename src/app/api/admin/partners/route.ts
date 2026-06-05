@@ -1,8 +1,9 @@
-/**
+﻿/**
  * GET  /api/admin/partners       — paginated partner list with financials
  * POST /api/admin/partners/[id]/payout  — approve payout for a partner+month
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
     const result = await getPartnersPaginated({ page, pageSize }, search);
     return NextResponse.json(result);
   } catch (err) {
-    console.error('[ADMIN_PARTNERS_ERROR]', err);
+    logger.error('[ADMIN_PARTNERS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch partners' }, { status: 500 });
   }
 }

@@ -7,6 +7,7 @@ import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { updateAdCampaign, deleteAdCampaign } from '@/features/admin/api/service';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 
 const updateAdCampaignSchema = z.object({
   title: z.string().min(1, 'Title cannot be empty').optional(),
@@ -47,7 +48,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json(campaign);
   } catch (err) {
-    console.error('[ADMIN_UPDATE_AD_ERROR]', err);
+    logger.error('[ADMIN_UPDATE_AD_ERROR]', err);
     return NextResponse.json({ error: 'Failed to update ad campaign' }, { status: 500 });
   }
 }
@@ -64,7 +65,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     await deleteAdCampaign(session.user.id, id);
     return NextResponse.json({ success: true, message: 'Ad campaign deleted successfully' });
   } catch (err) {
-    console.error('[ADMIN_DELETE_AD_ERROR]', err);
+    logger.error('[ADMIN_DELETE_AD_ERROR]', err);
     return NextResponse.json({ error: 'Failed to delete ad campaign' }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getChapa } from '@/lib/chapa/client';
@@ -60,13 +61,13 @@ export async function PATCH(req: NextRequest) {
         if (subaccount.status === 'success' && subaccount.subaccount_id) {
           chapaSubaccountId = subaccount.subaccount_id;
         } else {
-          console.warn(
+          logger.warn(
             '[CHAPA_SUBACCOUNT] Create subaccount response did not return success status:',
             subaccount
           );
         }
       } catch (err: any) {
-        console.error('[CHAPA_SUBACCOUNT_ERROR]', err);
+        logger.error('[CHAPA_SUBACCOUNT_ERROR]', err);
         return NextResponse.json(
           { error: `Chapa subaccount creation failed: ${err.message || err}` },
           { status: 500 }
@@ -88,7 +89,7 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, chapaSubaccountId });
   } catch (err: any) {
-    console.error('[PAYOUT_METHOD_PATCH_ERROR]', err);
+    logger.error('[PAYOUT_METHOD_PATCH_ERROR]', err);
     return NextResponse.json({ error: 'Failed to save payout method' }, { status: 500 });
   }
 }

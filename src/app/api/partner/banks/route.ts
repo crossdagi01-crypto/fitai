@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getChapa } from '@/lib/chapa/client';
 
@@ -16,7 +17,7 @@ export async function GET() {
     const banks = await chapa.getBanks();
     return NextResponse.json(banks);
   } catch (err) {
-    console.error('[PARTNER_BANKS_API_ERROR]', err);
+    logger.error('[PARTNER_BANKS_API_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch banks' }, { status: 500 });
   }
 }

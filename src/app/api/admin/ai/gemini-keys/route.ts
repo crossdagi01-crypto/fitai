@@ -1,9 +1,10 @@
-/**
+﻿/**
  * GET  /api/admin/ai/gemini-keys        — list all OpenRouter models + health + usage stats (no raw keys)
  * POST /api/admin/ai/gemini-keys/test   — ping a specific model
  * PATCH /api/admin/ai/gemini-keys       — update slot configurations (kept for API compatibility)
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
       healthyKeys: enrichedSlots.filter((k) => k.healthScore > 0.5).length
     });
   } catch (err) {
-    console.error('[OPENROUTER_ADMIN_STATS_ERROR]', err);
+    logger.error('[OPENROUTER_ADMIN_STATS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to load OpenRouter status' }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { Icons } from '@/components/icons';
 import { Card } from '@/components/ui/card';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -86,10 +87,12 @@ export function UserDashboardAd() {
           <div className='flex flex-col md:flex-row gap-5 items-center relative z-10'>
             {ad.imageUrl ? (
               <div className='relative w-full md:w-32 h-24 rounded-lg overflow-hidden border border-zinc-800 shrink-0'>
-                <img
+                <Image
                   src={ad.imageUrl}
                   alt={ad.title}
-                  className='w-full h-full object-cover group-hover:scale-105 transition-transform duration-500'
+                  fill
+                  unoptimized
+                  className='object-cover group-hover:scale-105 transition-transform duration-500'
                 />
               </div>
             ) : (

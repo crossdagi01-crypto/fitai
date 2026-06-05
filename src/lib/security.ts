@@ -1,7 +1,23 @@
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 
-const LEDGER_SECRET = process.env.LEDGER_SECRET || 'fitlife-ledger-secure-key-9988';
+/**
+ * Lazily resolves the LEDGER_SECRET at call time (not at module load / build time).
+ * This prevents Next.js static-analysis from throwing during `next build` when
+ * environment variables are not yet injected.
+ */
+function getLedgerSecret(): string {
+  const secret = process.env.LEDGER_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV !== 'production') {
+      return 'fitlife-ledger-dev-key-not-for-production';
+    }
+    throw new Error(
+      '[SECURITY] LEDGER_SECRET environment variable is required in production. Set it in your deployment environment.'
+    );
+  }
+  return secret;
+}
 
 /**
  * Computes a deterministic HMAC-SHA256 signature for a specific transaction row.
@@ -16,7 +32,7 @@ export function computeLedgerSignature(
 ): string {
   const normalizedAmount = amount.toFixed(2);
   const payload = `${userId}:${eventType}:${normalizedAmount}:${currency}:${externalId}`;
-  return crypto.createHmac('sha256', LEDGER_SECRET).update(payload).digest('hex');
+  return crypto.createHmac('sha256', getLedgerSecret()).update(payload).digest('hex');
 }
 
 /**

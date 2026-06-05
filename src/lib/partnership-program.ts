@@ -293,6 +293,7 @@ export async function recordReferralConversion(
       partnerId: partner.id,
       referralId: referral?.id ?? '',
       amount: commission,
+      amountCents: Math.round(commission * 100),
       month: currentMonth,
       status: CommissionStatus.PENDING
     }

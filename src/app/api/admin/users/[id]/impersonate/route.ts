@@ -1,4 +1,4 @@
-/**
+﻿/**
  * POST /api/admin/users/[id]/impersonate
  * Create a 45-minute impersonation session for a user.
  * Requires a reason. Fully audited.
@@ -7,6 +7,7 @@
  * Revoke an active impersonation session by token.
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return response;
   } catch (err) {
-    console.error('[ADMIN_IMPERSONATE_ERROR]', err);
+    logger.error('[ADMIN_IMPERSONATE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to create impersonation session' }, { status: 500 });
   }
 }
@@ -91,7 +92,7 @@ export async function DELETE(
     response.cookies.delete('impersonation_token');
     return response;
   } catch (err) {
-    console.error('[ADMIN_IMPERSONATE_REVOKE_ERROR]', err);
+    logger.error('[ADMIN_IMPERSONATE_REVOKE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to revoke impersonation session' }, { status: 500 });
   }
 }

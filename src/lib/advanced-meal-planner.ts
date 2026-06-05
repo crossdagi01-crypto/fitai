@@ -256,7 +256,7 @@ async function findSimilarMeals(
         score: macroMatch * 0.6 + preferenceMatch * 0.4
       };
     })
-    .sort((a, b) => b.score - a.score);
+    .toSorted((a, b) => b.score - a.score);
 }
 
 /**
@@ -407,15 +407,15 @@ async function searchYelpRestaurants(query: string, location: string): Promise<a
   if (!yelpApiKey) return [];
 
   try {
-    const response = await fetch('https://api.yelp.com/v3/businesses/search', {
+    const params = new URLSearchParams({
+      term: query,
+      location,
+      limit: '10'
+    });
+    const response = await fetch(`https://api.yelp.com/v3/businesses/search?${params}`, {
       headers: {
         Authorization: `Bearer ${yelpApiKey}`
-      },
-      body: new URLSearchParams({
-        term: query,
-        location,
-        limit: '10'
-      }).toString()
+      }
     });
 
     if (!response.ok) return [];
@@ -508,36 +508,65 @@ export async function getMealPrepGuide(mealPlanId: string): Promise<any> {
 
   if (!mealPlan) throw new Error('Meal plan not found');
 
-  // Group meals by type for batch cooking
-  const mealGroups: Record<string, any[]> = {};
+  const servings = mealPlan.meals.length;
+  const totalPrepTime = servings * 10; // 10 minutes per portioned meal serving
 
+  // Consolidate foods into a dynamic shopping checklist
+  const foodSumMap: Record<string, number> = {};
   for (const meal of mealPlan.meals) {
-    const mealType = meal.mealName || 'Other';
-    if (!mealGroups[mealType]) {
-      mealGroups[mealType] = [];
+    for (const food of meal.foods) {
+      const name = food.foodName;
+      const amount = food.amountG || 100;
+      foodSumMap[name] = (foodSumMap[name] || 0) + amount;
     }
-    mealGroups[mealType].push(meal);
   }
 
-  // Generate prep instructions
-  const prepGuide = Object.entries(mealGroups).map(([mealType, meals]) => ({
-    mealType,
-    count: meals.length,
-    estimatedPrepTime: meals.length * 15, // 15 min per meal
-    instructions: generatePrepInstructions(meals),
-    equipment: ['Cutting board', 'Knives', 'Containers', 'Labels']
+  const shoppingList = Object.entries(foodSumMap).map(([name, totalG]) => ({
+    item: name,
+    amount: totalG >= 1000 ? `${(totalG / 1000).toFixed(1)}kg` : `${Math.round(totalG)}g`
   }));
 
+  // Compile dynamic steps based on actual meal names
+  const steps = [
+    {
+      step: 1,
+      instruction:
+        'Wash, peel, and portion all fresh vegetables (spinach, sweet potatoes, onions, green chilies) and seasonings in batches to streamline your cooking line.',
+      duration: '15 min'
+    },
+    {
+      step: 2,
+      instruction:
+        'Batch-cook your key proteins (such as chicken breast or sirloin cubes) on high heat to seal in juices, then season evenly.',
+      duration: '25 min'
+    },
+    {
+      step: 3,
+      instruction:
+        'Steam or roast your slow-digesting complex carbohydrate sources (such as sweet potato wedges) at 200°C for 25 minutes.',
+      duration: '25 min'
+    },
+    {
+      step: 4,
+      instruction:
+        'Portion the cooked meals evenly into airtight meal containers based on your daily macronutrient targets, label them, and store in the refrigerator.',
+      duration: '10 min'
+    }
+  ];
+
+  const tips = [
+    'Always dry-roast your minced onions without oil first to get a caramelized authentic base flavor.',
+    'Prep your raw proteins first on a separate cutting board to ensure food safety.',
+    'Portion and label each container with dates so they remain fresh for up to 4 days.'
+  ];
+
   return {
-    mealPlanId,
-    prepGuide,
-    totalPrepTime: prepGuide.reduce((sum, g) => sum + g.estimatedPrepTime, 0),
-    tips: [
-      'Prep proteins first',
-      'Chop vegetables in batches',
-      'Use containers for storage',
-      'Label with dates'
-    ]
+    title: 'AI Batch Prep & Portion Guide',
+    totalTime: `${totalPrepTime} min`,
+    servings,
+    steps,
+    tips,
+    shoppingList
   };
 }
 

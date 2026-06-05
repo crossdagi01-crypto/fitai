@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   updateReferralMessageTemplate,
@@ -37,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     const template = await updateReferralMessageTemplate(session.user.id, id, parsed.data);
     return NextResponse.json(template);
   } catch (err) {
-    console.error('[PATCH_REFERRAL_TEMPLATE_ERROR]', err);
+    logger.error('[PATCH_REFERRAL_TEMPLATE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to update template' }, { status: 500 });
   }
 }
@@ -54,7 +55,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     const template = await deleteReferralMessageTemplate(session.user.id, id);
     return NextResponse.json(template);
   } catch (err) {
-    console.error('[DELETE_REFERRAL_TEMPLATE_ERROR]', err);
+    logger.error('[DELETE_REFERRAL_TEMPLATE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to delete template' }, { status: 500 });
   }
 }

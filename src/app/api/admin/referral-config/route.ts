@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getReferralProgramConfig,
@@ -32,7 +33,7 @@ export async function GET() {
     const config = await getReferralProgramConfig();
     return NextResponse.json(config);
   } catch (err) {
-    console.error('[GET_REFERRAL_CONFIG_ERROR]', err);
+    logger.error('[GET_REFERRAL_CONFIG_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch config' }, { status: 500 });
   }
 }
@@ -53,7 +54,7 @@ export async function PUT(req: NextRequest) {
     const config = await updateReferralProgramConfig(session.user.id, parsed.data);
     return NextResponse.json(config);
   } catch (err) {
-    console.error('[PUT_REFERRAL_CONFIG_ERROR]', err);
+    logger.error('[PUT_REFERRAL_CONFIG_ERROR]', err);
     return NextResponse.json({ error: 'Failed to update config' }, { status: 500 });
   }
 }

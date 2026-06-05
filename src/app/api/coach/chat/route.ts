@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { generateTextWithFallback } from '@/lib/ai/ai-service';
@@ -90,7 +91,7 @@ ${!activeProgram ? 'IMPORTANT: The user has NO active training program. You must
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[COACH_CHAT_ERROR]', err);
+    logger.error('[COACH_CHAT_ERROR]', err);
     return NextResponse.json({ error: 'Failed to get coach response' }, { status: 500 });
   }
 }

@@ -1,9 +1,10 @@
-/**
+﻿/**
  * GET /api/admin/users
  * Paginated, searchable, filterable client list.
  * Admin only.
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAllClientsPaginated } from '@/features/admin/api/service';
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
     const result = await getAllClientsPaginated({ page, pageSize }, filters);
     return NextResponse.json(result);
   } catch (err) {
-    console.error('[ADMIN_USERS_ERROR]', err);
+    logger.error('[ADMIN_USERS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch clients' }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { analyzeExerciseForm } from '@/lib/advanced-training';
 import { z } from 'zod';
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[FORM_ANALYSIS_ERROR]', err);
+    logger.error('[FORM_ANALYSIS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to analyze form' }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getChapa } from '@/lib/chapa/client';
 import { prisma } from '@/lib/prisma';
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
       reference: txRef
     });
 
-    console.log(
+    logger.info(
       `[ADMIN_PAYOUT_SUCCESS] Transferred ${amount} ETB to ${accountName}. Ref: ${txRef}`
     );
 
@@ -49,6 +50,7 @@ export async function POST(req: NextRequest) {
         provider: 'chapa',
         eventType: 'admin_payout_paid',
         amount: amount,
+        amountCents: Math.round(amount * 100),
         currency: 'ETB',
         externalId: `${txRef}.signed`,
         month: new Date().toISOString().substring(0, 7)
@@ -72,7 +74,7 @@ export async function POST(req: NextRequest) {
     } else if (typeof err === 'string') {
       errMsg = err;
     }
-    console.error('[ADMIN_PAYOUT_ERROR]', err);
+    logger.error('[ADMIN_PAYOUT_ERROR]', err);
     return NextResponse.json({ error: errMsg }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
-import PageContainer from '@/components/layout/page-container';
+﻿import PageContainer from '@/components/layout/page-container';
+import { requireDevEnv } from '@/lib/demo-gate';
 import SheetFormDemo from '@/features/forms/components/sheet-form-demo';
 
 export const metadata = {
@@ -6,6 +7,7 @@ export const metadata = {
 };
 
 export default function Page() {
+  requireDevEnv();
   return (
     <PageContainer
       pageTitle='Sheet & Dialog Forms'

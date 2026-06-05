@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getPartnerDashboard } from '@/features/partner/api/service';
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
     const dashboardData = await getPartnerDashboard(session.user.id);
     return NextResponse.json(dashboardData);
   } catch (err: any) {
-    console.error('[PARTNER_DASHBOARD_GET_ERROR]', err);
+    logger.error('[PARTNER_DASHBOARD_GET_ERROR]', err);
     return NextResponse.json(
       { error: err.message || 'Failed to retrieve partner dashboard data' },
       { status: 500 }

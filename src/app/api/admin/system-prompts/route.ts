@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -84,7 +85,7 @@ export async function GET(req: NextRequest) {
       total: mappedPrompts.length
     });
   } catch (error: any) {
-    console.error('[SYSTEM_PROMPTS_GET_ERROR]', error);
+    logger.error('[SYSTEM_PROMPTS_GET_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to fetch system prompts' },
       { status: 500 }
@@ -144,7 +145,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    console.log('[SYSTEM_PROMPT_CREATED]', prompt.id);
+    logger.info('[SYSTEM_PROMPT_CREATED]', { id: prompt.id });
 
     return NextResponse.json({
       success: true,
@@ -161,7 +162,7 @@ export async function POST(req: NextRequest) {
       }
     });
   } catch (error: any) {
-    console.error('[SYSTEM_PROMPT_CREATE_ERROR]', error);
+    logger.error('[SYSTEM_PROMPT_CREATE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to create system prompt' },
       { status: 500 }
@@ -224,14 +225,14 @@ export async function PUT(req: NextRequest) {
       data: updateData
     });
 
-    console.log('[SYSTEM_PROMPT_UPDATED]', prompt.id);
+    logger.info('[SYSTEM_PROMPT_UPDATED]', { id: prompt.id });
 
     return NextResponse.json({
       success: true,
       prompt
     });
   } catch (error: any) {
-    console.error('[SYSTEM_PROMPT_UPDATE_ERROR]', error);
+    logger.error('[SYSTEM_PROMPT_UPDATE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to update system prompt' },
       { status: 500 }
@@ -271,14 +272,14 @@ export async function DELETE(req: NextRequest) {
       where: { id }
     });
 
-    console.log('[SYSTEM_PROMPT_DELETED]', id);
+    logger.info('[SYSTEM_PROMPT_DELETED]', { id });
 
     return NextResponse.json({
       success: true,
       message: 'System prompt deleted successfully'
     });
   } catch (error: any) {
-    console.error('[SYSTEM_PROMPT_DELETE_ERROR]', error);
+    logger.error('[SYSTEM_PROMPT_DELETE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to delete system prompt' },
       { status: 500 }

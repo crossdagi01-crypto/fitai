@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { adaptMealPlan } from '@/lib/advanced-meal-planner';
 import { z } from 'zod';
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[MEALS_ADAPT_ERROR]', err);
+    logger.error('[MEALS_ADAPT_ERROR]', err);
     return NextResponse.json({ error: 'Failed to adapt meal plan' }, { status: 500 });
   }
 }

@@ -16,8 +16,11 @@ export function StepAccount({ data, onUpdate }: StepProps) {
         </p>
       </div>
       <div className='space-y-2'>
-        <label className='text-sm font-medium'>Your first name</label>
+        <label htmlFor='onboarding-name' className='text-sm font-medium'>
+          Your first name
+        </label>
         <input
+          id='onboarding-name'
           type='text'
           placeholder='e.g. Alex'
           value={data.name}

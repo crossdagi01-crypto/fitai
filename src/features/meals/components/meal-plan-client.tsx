@@ -231,7 +231,9 @@ function MealCard({
                 <span className='text-[10px] text-muted-foreground/60'>· {meal.scheduledAt}</span>
               )}
             </div>
-            <p className='font-semibold text-sm leading-tight text-foreground'>{meal.mealName}</p>
+            <p className='font-semibold text-sm leading-tight text-foreground'>
+              {meal.foods?.[0]?.foodName || meal.mealName}
+            </p>
           </div>
           <div className='flex items-center gap-3 shrink-0'>
             <div className='text-right'>
@@ -304,7 +306,7 @@ function MealCard({
                   className='h-8 px-3 text-[11px] text-emerald-500 hover:bg-emerald-500/10 rounded-xl gap-1.5 font-bold transition-colors'
                   onClick={(e) => {
                     e.stopPropagation();
-                    onPlayVideo(meal.mealName);
+                    onPlayVideo(meal.foods?.[0]?.foodName || meal.mealName);
                   }}
                 >
                   <PlayCircle size={12} className='stroke-[2.5]' />
@@ -767,7 +769,7 @@ export function MealPlanClient({
               {/* Meal cards */}
               <div className='space-y-4'>
                 {dayData.meals
-                  .sort((a, b) => a.mealNumber - b.mealNumber)
+                  .toSorted((a, b) => a.mealNumber - b.mealNumber)
                   .map((meal) => (
                     <MealCard
                       key={meal.id}

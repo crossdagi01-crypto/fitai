@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { generateTextWithFallback } from '@/lib/ai/ai-service';
+import { rejectIfAiRateLimited } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,6 +11,9 @@ export async function POST(req: NextRequest) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const rateLimitResponse = await rejectIfAiRateLimited(session.user.id);
+    if (rateLimitResponse) return rateLimitResponse;
 
     // Check if user is partner
     const partner = await prisma.partner.findUnique({
@@ -49,7 +54,7 @@ Return ONLY the copy text directly. No conversational intro/outro.`;
 
     return NextResponse.json({ copy: result.text });
   } catch (err: any) {
-    console.error('[PARTNER_MARKETING_COPY_ERROR]', err);
+    logger.error('[PARTNER_MARKETING_COPY_ERROR]', err);
     return NextResponse.json(
       { error: err.message || 'Failed to generate marketing copy' },
       { status: 500 }

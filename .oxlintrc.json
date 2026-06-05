@@ -6,7 +6,7 @@
     "browser": true,
     "node": true
   },
-  "ignorePatterns": [".next/**", "out/**", "build/**", "next-env.d.ts", "scripts/**"],
+  "ignorePatterns": [".next/**", "out/**", "build/**", "next-env.d.ts", "scripts/**", "temp-repos/**", "scratch/**", "node_modules/**", "*.png", "*.jpg", "*.txt", "*.ps1", "*.py", "bun.lock", "package-lock.json", "tsconfig.tsbuildinfo"],
   "settings": {
     "jsx-a11y": {
       "components": {
@@ -42,7 +42,15 @@
     "jsx-a11y/aria-unsupported-elements": "warn",
     "jsx-a11y/role-has-required-aria-props": "warn",
     "jsx-a11y/role-supports-aria-props": "warn",
-    "jsx-a11y/prefer-tag-over-role": "off"
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/label-has-associated-control": "warn",
+    "jsx-a11y/control-has-associated-label": "warn",
+    "jsx-a11y/click-events-have-key-events": "warn",
+    "jsx-a11y/no-static-element-interactions": "warn",
+    "jsx-a11y/interactive-supports-focus": "warn",
+    "jsx-a11y/no-noninteractive-element-interactions": "warn",
+    "jsx-a11y/anchor-is-valid": "warn",
+    "jsx-a11y/heading-has-content": "warn"
   },
   "overrides": [
     {

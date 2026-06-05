@@ -44,14 +44,12 @@ async function resolveSystemPrompt(
   options?: GenerateOptions
 ): Promise<{ systemInstruction?: string; promptHash?: string; estimatedTokens?: number }> {
   if (options?.skipSystemPrompt) return {};
-  if (options?.systemPromptOverride) {
-    return {
-      systemInstruction: options.systemPromptOverride,
-      promptHash: 'override',
-      estimatedTokens: Math.ceil(options.systemPromptOverride.length / 4)
-    };
-  }
+
   const context = await buildClientContext(userId);
+  if (options?.systemPromptOverride) {
+    context.systemPromptOverride = options.systemPromptOverride;
+  }
+
   const promptResult = await buildSystemPrompt({ context, taskType });
   return {
     systemInstruction: promptResult.systemInstruction,
@@ -137,7 +135,8 @@ export async function generateJSONWithFallback<T>(
       void logAiUsage({
         userId: params.userId,
         taskType: params.taskType,
-        provider: 'GEMINI' as AiProvider,
+        // ✅ FIX: Was incorrectly logged as 'GEMINI' — now correctly OPENROUTER
+        provider: 'OPENROUTER' as AiProvider,
         model: orResult.model,
         usage: orResult.usage,
         estimatedCost: 0,
@@ -153,7 +152,7 @@ export async function generateJSONWithFallback<T>(
       return {
         data: orResult.data,
         usage: orResult.usage,
-        provider: 'GEMINI' as AiProvider,
+        provider: 'OPENROUTER' as AiProvider,
         model: orResult.model
       };
     } catch (err) {
@@ -213,7 +212,10 @@ export async function generateJSONWithFallback<T>(
       geminiModelTier: 'FLASH'
     });
 
-    throw new Error(`AI generation failed. OpenRouter: ${lastError ?? 'skipped'} | Gemini: ${msg}`);
+    throw new Error(
+      `AI generation failed. OpenRouter: ${lastError ?? 'skipped'} | Gemini: ${msg}`,
+      { cause: err }
+    );
   }
 }
 
@@ -250,7 +252,8 @@ export async function generateTextWithFallback(
       void logAiUsage({
         userId: params.userId,
         taskType: params.taskType,
-        provider: 'GEMINI' as AiProvider,
+        // ✅ FIX: Was incorrectly logged as 'GEMINI' — now correctly OPENROUTER
+        provider: 'OPENROUTER' as AiProvider,
         model: orResult.model,
         usage: orResult.usage,
         estimatedCost: 0,
@@ -266,7 +269,7 @@ export async function generateTextWithFallback(
       return {
         text: orResult.data,
         usage: orResult.usage,
-        provider: 'GEMINI' as AiProvider,
+        provider: 'OPENROUTER' as AiProvider,
         model: orResult.model
       };
     } catch (err) {
@@ -312,7 +315,8 @@ export async function generateTextWithFallback(
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[AI_SERVICE] All providers failed for text generation: ${msg}`);
     throw new Error(
-      `Text generation failed. OpenRouter: ${lastError ?? 'skipped'} | Gemini: ${msg}`
+      `Text generation failed. OpenRouter: ${lastError ?? 'skipped'} | Gemini: ${msg}`,
+      { cause: err }
     );
   }
 }
@@ -335,7 +339,7 @@ export async function checkAllProviders(): Promise<
   // Check OpenRouter
   const orResult = await checkOpenRouterHealth();
   results.push({
-    provider: 'GEMINI' as AiProvider,
+    provider: 'OPENROUTER' as AiProvider,
     model: orResult.model || 'OpenRouter (rotation pool)',
     ok: orResult.ok,
     latencyMs: orResult.latencyMs,

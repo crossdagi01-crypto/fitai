@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getMealPrepGuide } from '@/lib/advanced-meal-planner';
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     const guide = await getMealPrepGuide(mealPlanId);
     return NextResponse.json({ success: true, ...guide });
   } catch (err: any) {
-    console.error('[PREP_GUIDE_ERROR]', err);
+    logger.error('[PREP_GUIDE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to generate prep guide' }, { status: 500 });
   }
 }

@@ -78,8 +78,11 @@ export function StepGoal({ data, onUpdate }: StepProps) {
         data.goal === 'WEIGHT_GAIN' ||
         data.goal === 'MUSCLE_GAIN') && (
         <div className='space-y-2'>
-          <label className='text-sm font-medium'>Target weight (kg) — optional</label>
+          <label htmlFor='target-weight-kg' className='text-sm font-medium'>
+            Target weight (kg) — optional
+          </label>
           <input
+            id='target-weight-kg'
             type='number'
             min={30}
             max={300}

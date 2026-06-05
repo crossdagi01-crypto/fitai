@@ -59,10 +59,10 @@ export function TrainingProgressionCard({ logs }: Props) {
     }
     // Sort by how many log entries (most-logged first)
     return Array.from(map.entries())
-      .sort((a, b) => b[1].length - a[1].length)
+      .toSorted((a, b) => b[1].length - a[1].length)
       .map(([name, entries]) => ({
         name,
-        entries: entries.sort(
+        entries: entries.toSorted(
           (a, b) => new Date(a.loggedAt).getTime() - new Date(b.loggedAt).getTime()
         )
       }));

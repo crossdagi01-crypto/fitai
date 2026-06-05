@@ -1,6 +1,3 @@
-// This is your Prisma schema file for FitLife AI
-// Learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -11,26 +8,20 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-
-// ──────────────────────────────────────
-// AUTH (NextAuth v5 required tables)
-// ──────────────────────────────────────
-
 model Account {
   id                String  @id @default(cuid())
   userId            String
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
@@ -51,14 +42,974 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-// ──────────────────────────────────────
-// USERS
-// ──────────────────────────────────────
+model User {
+  id                  String               @id @default(cuid())
+  name                String?
+  email               String               @unique
+  emailVerified       DateTime?
+  image               String?
+  password            String?
+  role                UserRole             @default(CLIENT)
+  plan                SubscriptionPlan     @default(FREE)
+  partnerId           String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  /// Soft delete — set instead of hard deleting for GDPR + referential integrity
+  deletedAt           DateTime?
+  /// Legacy float balance kept for backward compat — use walletBalanceCents for new code
+  walletBalance       Float                @default(0.0)
+  /// Authoritative wallet balance in smallest currency unit (ETB santim × 100)
+  walletBalanceCents  Int                  @default(0)
+  /// Timestamp of last role/plan change — used to detect stale JWT tokens
+  roleUpdatedAt       DateTime             @default(now())
+  accounts            Account[]
+  auditLogsAsAdmin    AdminAuditLog[]
+  aiUsageLogs         AiUsageLog[]
+  coachAssignment     CoachAssignment?
+  communityPosts      CommunityPost[]
+  dailyCheckIns       DailyCheckIn[]
+  dietary             DietaryPreference?
+  exerciseLogs        ExerciseLog[]
+  foodPreferences     FoodPreference[]
+  mealPlans           MealPlan[]
+  notifications       Notification[]
+  partner             Partner?
+  partnerApplications PartnerApplication[]
+  progressLogs        ProgressLog[]
+  redeemedRewards     RedeemedReward[]
+  referral            Referral?
+  sessions            Session[]
+  trainingPrograms    TrainingProgram[]
+  trainingSessions    TrainingSession[]
+  achievements        UserAchievement[]
+  aiPreference        UserAiPreference?
+  profile             UserProfile?
+  userXp              UserXp?
+  xpTransactions      XpTransaction[]
+
+  @@index([email])
+  @@index([deletedAt])
+  @@index([role, plan])
+  @@index([createdAt])
+}
+
+model UserProfile {
+  id                   String           @id @default(cuid())
+  userId               String           @unique
+  age                  Int?
+  sex                  Sex?
+  heightCm             Float?
+  weightKg             Float?
+  targetWeightKg       Float?
+  bodyFatPct           Float?
+  goal                 GoalType?
+  activityLevel        ActivityLevel?
+  tdee                 Int?
+  experience           ExperienceLevel?
+  injuries             String?
+  trainingDaysPerWeek  Int?
+  preferredWorkoutTime String?
+  workoutLocation      WorkoutLocation?
+  equipment            String[]
+  currentStreak        Int              @default(0)
+  longestStreak        Int              @default(0)
+  lastWorkoutAt        DateTime?
+  totalWorkouts        Int              @default(0)
+  onboardingComplete   Boolean          @default(false)
+  updatedAt            DateTime         @updatedAt
+  targetMuscles        String[]         @default([])
+  dynamicTdee          Int              @default(2000)
+  lastTdeeSyncAt       DateTime         @default(now())
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DietaryPreference {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  restrictions String[]
+  allergies    String[]
+  cuisines     String[]
+  mealCount    Int      @default(3)
+  cookTime     String?
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CoachAssignment {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  coachId    String
+  assignedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MealPlan {
+  id             String               @id @default(cuid())
+  userId         String
+  weekNumber     Int
+  startDate      DateTime
+  endDate        DateTime?
+  status         PlanStatus           @default(PENDING_REVIEW)
+  totalKcal      Int?
+  proteinG       Float?
+  carbsG         Float?
+  fatG           Float?
+  safetyWarnings String[]
+  safetyBlockers String[]
+  shoppingList   Json?
+  notes          String?
+  aiModel        String?
+  createdAt      DateTime             @default(now())
+  meals          Meal[]
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adaptations    MealPlanAdaptation[]
+  review         PlanReview?
+
+  @@index([userId, status, createdAt])
+  @@index([userId, weekNumber])
+}
+
+model Meal {
+  id          String     @id @default(cuid())
+  mealPlanId  String
+  userId      String
+  dayNumber   Int
+  mealNumber  Int
+  mealName    String
+  scheduledAt String?
+  totalKcal   Int?
+  proteinG    Float?
+  carbsG      Float?
+  fatG        Float?
+  mealPlan    MealPlan   @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+  foods       MealFood[]
+}
+
+model MealFood {
+  id       String @id @default(cuid())
+  mealId   String
+  foodId   String
+  foodName String
+  amountG  Float?
+  calories Int?
+  proteinG Float?
+  carbsG   Float?
+  fatG     Float?
+  meal     Meal   @relation(fields: [mealId], references: [id], onDelete: Cascade)
+}
+
+model PlanReview {
+  id           String       @id @default(cuid())
+  mealPlanId   String       @unique
+  coachId      String
+  coachMessage String?
+  status       ReviewStatus @default(PENDING)
+  deliveredAt  DateTime?
+  createdAt    DateTime     @default(now())
+  mealPlan     MealPlan     @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+}
+
+model TrainingProgram {
+  id           String            @id @default(cuid())
+  userId       String
+  name         String
+  goal         GoalType
+  totalWeeks   Int               @default(4)
+  daysPerWeek  Int               @default(3)
+  startDate    DateTime?
+  endDate      DateTime?
+  status       String            @default("active")
+  generalNotes String?
+  createdAt    DateTime          @default(now())
+  aiModel      String?
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions     TrainingSession[]
+}
+
+model TrainingSession {
+  id                String               @id @default(cuid())
+  programId         String
+  userId            String
+  weekNumber        Int
+  dayOfWeek         Int
+  scheduledDate     DateTime
+  sessionType       String
+  durationMin       Int
+  durationMinActual Int?
+  warmupNotes       String?
+  cooldownNotes     String?
+  status            SessionStatus        @default(SCHEDULED)
+  completedAt       DateTime?
+  notes             String?
+  createdAt         DateTime             @default(now())
+  estimatedKcalBurn Int                  @default(0)
+  intensityLevel    String               @default("MODERATE")
+  logs              ExerciseLog[]
+  exercises         SessionExercise[]
+  adaptations       TrainingAdaptation[]
+  program           TrainingProgram      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, scheduledDate])
+  @@index([programId, weekNumber])
+}
+
+model SessionExercise {
+  id               String          @id @default(cuid())
+  sessionId        String
+  exerciseName     String
+  primaryMuscles   String[]
+  secondaryMuscles String[]
+  sets             Int
+  repsTarget       String
+  restSeconds      Int
+  tempo            String?
+  notes            String?
+  orderIndex       Int             @default(0)
+  session          TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model ExerciseLog {
+  id            String          @id @default(cuid())
+  sessionId     String
+  userId        String
+  exerciseName  String
+  setNumber     Int
+  repsCompleted Int
+  weightKg      Float?
+  durationSec   Int?
+  rpe           Int?
+  loggedAt      DateTime        @default(now())
+  exerciseId    String?
+  session       TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+  @@index([exerciseId, userId])
+}
+
+model ProgressLog {
+  id          String   @id @default(cuid())
+  userId      String
+  loggedAt    DateTime @default(now())
+  weightKg    Float?
+  bodyFatPct  Float?
+  energyLevel Int?
+  sleepHours  Float?
+  steps       Int?
+  waterCups   Int?
+  moodScore   Int?
+  notes       String?
+  armsCm      Float?
+  chestCm     Float?
+  hipsCm      Float?
+  photoUrl    String?
+  thighsCm    Float?
+  waistCm     Float?
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+}
+
+model Food {
+  id          String           @id
+  name        String
+  brand       String?
+  calories    Int?
+  proteinG    Float?
+  carbsG      Float?
+  fatG        Float?
+  fiberG      Float?
+  servingG    Float?
+  isCustom    Boolean          @default(false)
+  isFeatured  Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  preferences FoodPreference[]
+}
+
+model FoodPreference {
+  id     String  @id @default(cuid())
+  userId String
+  foodId String
+  liked  Boolean
+  food   Food    @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, foodId])
+}
+
+model Partner {
+  id                      String          @id @default(cuid())
+  userId                  String          @unique
+  name                    String
+  referralCode            String          @unique
+  tier                    PartnerTier     @default(BRONZE)
+  commissionRate          Float           @default(0.15)
+  totalReferrals          Int             @default(0)
+  totalEarned             Float           @default(0)
+  payoutMethod            String?
+  payoutDetails           Json?
+  createdAt               DateTime        @default(now())
+  chapaSubaccountId       String?
+  nextTierReferralsNeeded Int             @default(0)
+  maxReferralsOverride    Int?
+  customBrandingAssets    Json?
+  email                   String?
+  monthlyTarget           Int             @default(0)
+  commissions             Commission[]
+  user                    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payouts                 PartnerPayout[]
+  referrals               Referral[]
+  referralClicks          ReferralClick[]
+}
+
+model Referral {
+  id                   String         @id @default(cuid())
+  userId               String         @unique
+  partnerId            String
+  status               ReferralStatus @default(PENDING)
+  createdAt            DateTime       @default(now())
+  churnedAt            DateTime?
+  engagementScore      Int            @default(0)
+  lastActiveAt         DateTime?
+  ltv                  Float          @default(0)
+  shareProgressConsent Boolean        @default(false)
+  commissions          Commission[]
+  partner              Partner        @relation(fields: [partnerId], references: [id])
+  user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Commission {
+  id                  String           @id @default(cuid())
+  partnerId           String
+  referralId          String
+  amount              Float
+  amountCents         Int              @default(0)
+  month               String
+  status              CommissionStatus @default(PENDING)
+  paidAt              DateTime?
+  stripePayoutId      String?
+  createdAt           DateTime         @default(now())
+  clientAmount        Float?
+  fxRate              Float?
+  subscriptionEventId String?
+  partner             Partner          @relation(fields: [partnerId], references: [id])
+  referral            Referral         @relation(fields: [referralId], references: [id])
+
+  @@index([partnerId, month])
+  @@index([referralId])
+}
+
+/// Global per-provider configuration (API key, model, cost rates, priority)
+model AiProviderConfig {
+  id                    String     @id @default(cuid())
+  provider              AiProvider @unique
+  apiKey                String?
+  modelName             String
+  isActive              Boolean    @default(true)
+  priority              Int        @default(0)
+  costPer1kInputTokens  Float      @default(0)
+  costPer1kOutputTokens Float      @default(0)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+}
+
+/// Per-user AI provider preference (overrides global defaults)
+model UserAiPreference {
+  id                      String       @id @default(cuid())
+  userId                  String       @unique
+  primaryProvider         AiProvider?
+  fallbackChain           AiProvider[]
+  customKeyOverride       String?
+  notes                   String?
+  updatedByAdminId        String?
+  updatedAt               DateTime     @updatedAt
+  /// Force a specific Gemini model tier for this user (overrides routing)
+  geminiModelTierOverride String?
+  /// AI coach communication persona style
+  personaStyle            String?
+  /// ISO 639-1 language code for AI responses (default: "en")
+  responseLanguage        String?      @default("en")
+  /// Admin-injected custom instructions appended to every system prompt
+  systemPromptOverride    String?
+  /// How verbose the AI should be in responses
+  verbosityLevel          String?      @default("detailed")
+  user                    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Full AI usage log — every token consumed by every generation call
+model AiUsageLog {
+  id                  String     @id @default(cuid())
+  userId              String
+  taskType            AiTaskType
+  provider            AiProvider
+  model               String
+  promptTokens        Int
+  completionTokens    Int
+  totalTokens         Int
+  estimatedCost       Float
+  success             Boolean
+  errorMessage        String?
+  relatedId           String?
+  createdAt           DateTime   @default(now())
+  geminiKeySlot       Int?
+  geminiModelTier     String?
+  retryCount          Int?
+  systemPromptTokens  Int?
+  systemPromptVersion String?
+  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([provider, createdAt])
+  @@index([taskType, createdAt])
+  @@index([geminiKeySlot, createdAt])
+  @@index([geminiModelTier, createdAt])
+}
+
+/// Immutable audit trail of every admin action
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  adminUserId String
+  action      String
+  targetType  String?
+  targetId    String?
+  details     Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+  adminUser   User     @relation(fields: [adminUserId], references: [id])
+
+  @@index([adminUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+/// Time-limited admin impersonation sessions
+model ImpersonationSession {
+  id           String    @id @default(cuid())
+  adminUserId  String
+  targetUserId String
+  token        String    @unique
+  expiresAt    DateTime
+  reason       String?
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+
+  @@index([token])
+  @@index([adminUserId, createdAt])
+}
+
+/// Admin-triggered partner payouts
+model PartnerPayout {
+  id                String           @id @default(cuid())
+  partnerId         String
+  amount            Float
+  amountCents       Int              @default(0)
+  month             String
+  status            CommissionStatus @default(PENDING)
+  approvedByAdminId String?
+  stripeTransferId  String?
+  notes             String?
+  createdAt         DateTime         @default(now())
+  processedAt       DateTime?
+  failureReason     String?
+  provider          String           @default("stripe")
+  transferId        String?
+  partner           Partner          @relation(fields: [partnerId], references: [id])
+
+  @@index([partnerId, createdAt])
+}
+
+model ReferralProgramConfig {
+  id                     String   @id @default("global")
+  isActive               Boolean  @default(true)
+  maxReferralsPerPartner Int      @default(50)
+  minPayoutThresholdUsd  Float    @default(10.0)
+  tierConfig             Json
+  updatedAt              DateTime @updatedAt
+  updatedByAdminId       String?
+}
+
+model ReferralMessageTemplate {
+  id               String   @id @default(cuid())
+  name             String
+  channel          String   @default("general")
+  subject          String?
+  body             String
+  isDefault        Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  usageCount       Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  createdByAdminId String?
+}
+
+model AdCampaign {
+  id          String             @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  targetUrl   String
+  targetPlans SubscriptionPlan[]
+  status      String             @default("ACTIVE")
+  views       Int                @default(0)
+  clicks      Int                @default(0)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model ProcessedWebhookEvent {
+  id          String   @id
+  provider    String
+  processedAt DateTime @default(now())
+}
+
+model SubscriptionEvent {
+  id         String   @id @default(cuid())
+  userId     String
+  referralId String?
+  provider   String
+  eventType  String
+  amount     Float
+  amountCents Int     @default(0)
+  currency   String
+  externalId String
+  month      String
+  createdAt  DateTime @default(now())
+
+  @@index([referralId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  category  String
+  status    String   @default("unread")
+  actions   Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, createdAt])
+}
+
+/// Tracks per-key Gemini API health, rate limit state, and rotation metadata.
+/// Synced from GEMINI_API_KEY_{slot} env vars on startup.
+model GeminiKeyPool {
+  id             String    @id @default(cuid())
+  slot           Int       @unique
+  alias          String?
+  isActive       Boolean   @default(true)
+  /// 0.0–1.0. Decays on errors, recovers passively over time.
+  healthScore    Float     @default(1.0)
+  totalRequests  Int       @default(0)
+  totalErrors    Int       @default(0)
+  rateLimitedAt  DateTime?
+  rateLimitUntil DateTime?
+  lastUsedAt     DateTime?
+  updatedAt      DateTime  @updatedAt
+}
+
+model PartnerApplication {
+  id                   String    @id @default(cuid())
+  userId               String
+  fullName             String
+  email                String
+  socialMediaHandles   Json?
+  promotionChannels    String[]
+  audienceDemographics Json?
+  mediaKitUrl          String?
+  description          String
+  status               String    @default("pending")
+  reviewedAt           DateTime?
+  reviewedBy           String?
+  reviewNotes          String?
+  createdAt            DateTime  @default(now())
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model ReferralClick {
+  id        String   @id @default(cuid())
+  partnerId String
+  sourceUrl String?
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId, createdAt])
+}
+
+model MealPlanAdaptation {
+  id              String   @id @default(cuid())
+  mealPlanId      String
+  adherenceScore  Int
+  weightChange    Float
+  energyLevel     Int
+  moodScore       Int
+  macroAdjustment Json?
+  swapSuggestions Json?
+  createdAt       DateTime @default(now())
+  mealPlan        MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+}
+
+model TrainingAdaptation {
+  id                 String          @id @default(cuid())
+  sessionId          String
+  performanceMetrics Json
+  analysis           Json?
+  recommendations    Json?
+  feedback           String?
+  createdAt          DateTime        @default(now())
+  session            TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model ChapaPayment {
+  id            String    @id @default(cuid())
+  userId        String
+  reference     String    @unique
+  tx_ref        String    @unique
+  amount        Float
+  currency      String    @default("ETB")
+  paymentMethod String?
+  status        String    @default("pending")
+  paymentType   String?
+  chapaResponse Json?
+  verifiedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([tx_ref])
+}
+
+model ChapaWebhook {
+  id          String    @id @default(cuid())
+  eventType   String?
+  txRef       String?
+  status      String?
+  amount      Float?
+  payload     Json?
+  processed   Boolean   @default(false)
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([txRef])
+}
+
+model ChapaTransfer {
+  id               String    @id @default(cuid())
+  partnerId        String
+  amount           Float
+  currency         String    @default("ETB")
+  recipientAccount String?
+  recipientBank    String?
+  status           String    @default("pending")
+  chapaTransferId  String?
+  createdAt        DateTime  @default(now())
+  completedAt      DateTime?
+
+  @@index([partnerId, createdAt])
+}
+
+model Exercise {
+  id                 String            @id @default(cuid())
+  externalId         String?           @unique
+  name               String
+  slug               String            @unique
+  type               ExerciseType
+  category           ExerciseCategory?
+  primaryMuscles     String[]
+  secondaryMuscles   String[]
+  equipment          EquipmentType[]
+  workoutLocation    WorkoutLocation[]
+  instructions       String[]
+  steps              String[]
+  notes              String?
+  tips               String[]
+  imageUrl           String?
+  videoUrl           String?
+  gifUrl             String?
+  thumbnailUrl       String?
+  difficulty         ExperienceLevel   @default(INTERMEDIATE)
+  estimatedDuration  Int?
+  caloriesBurnRate   Float?
+  variations         String[]
+  relatedExerciseIds String[]
+  keywords           String[]
+  dataSource         String?
+  isVerified         Boolean           @default(false)
+  isActive           Boolean           @default(true)
+  usageCount         Int               @default(0)
+  lastUsedAt         DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([type, difficulty])
+  @@index([slug])
+  @@index([dataSource])
+}
+
+model Recipe {
+  id              String               @id @default(cuid())
+  externalId      String?              @unique
+  name            String
+  slug            String               @unique
+  description     String?
+  cuisine         CuisineType[]
+  mealType        MealType[]
+  dietaryTags     DietaryRestriction[]
+  servings        Int                  @default(1)
+  calories        Int?
+  proteinG        Float?
+  carbsG          Float?
+  fatG            Float?
+  fiberG          Float?
+  sugarG          Float?
+  sodiumMg        Float?
+  prepTimeMin     Int?
+  cookTimeMin     Int?
+  totalTimeMin    Int?
+  difficulty      String?
+  ingredients     Json
+  instructions    String[]
+  tips            String[]
+  notes           String?
+  imageUrl        String?
+  videoUrl        String?
+  author          String?
+  sourceUrl       String?
+  dataSource      String?
+  keywords        String[]
+  allergens       String[]
+  seasonality     String[]
+  isVerified      Boolean              @default(false)
+  isActive        Boolean              @default(true)
+  usageCount      Int                  @default(0)
+  averageRating   Float?
+  countryOrigin   String?
+  regionalVariant String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  ratings         RecipeRating[]
+
+  @@index([cuisine])
+  @@index([mealType])
+  @@index([slug])
+  @@index([dataSource])
+  @@index([countryOrigin])
+}
+
+model RecipeRating {
+  id        String   @id @default(cuid())
+  recipeId  String
+  userId    String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, userId])
+  @@index([recipeId])
+}
+
+model SystemPromptTemplate {
+  id               String         @id @default(cuid())
+  name             String
+  category         PromptCategory
+  version          String         @default("1.0")
+  basePrompt       String
+  variables        Json
+  conditions       Json?
+  targetCountries  String[]
+  targetLanguages  String[]
+  userBehaviorTags String[]
+  isActive         Boolean        @default(true)
+  isDefault        Boolean        @default(false)
+  priority         Int            @default(0)
+  usageCount       Int            @default(0)
+  successRate      Float?
+  createdBy        String?
+  approvedBy       String?
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([category, isActive])
+  @@index([targetCountries])
+}
+
+model CulturalProfile {
+  id                     String        @id @default(cuid())
+  countryCode            String        @unique
+  countryName            String
+  commonCuisines         CuisineType[]
+  commonIngredients      String[]
+  avoidedFoods           String[]
+  mealTimings            Json
+  popularExercises       String[]
+  culturalConsiderations String[]
+  primaryLanguage        String
+  secondaryLanguages     String[]
+  communicationStyle     String?
+  useMetric              Boolean       @default(true)
+  currency               String        @default("USD")
+  aiPersonaStyle         String?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@index([countryCode])
+}
+
+model DataImport {
+  id             String       @id @default(cuid())
+  source         String
+  sourceUrl      String?
+  importType     String
+  status         ImportStatus @default(PENDING)
+  totalRecords   Int          @default(0)
+  successCount   Int          @default(0)
+  failureCount   Int          @default(0)
+  duplicateCount Int          @default(0)
+  errors         Json?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  importedBy     String?
+  createdAt      DateTime     @default(now())
+
+  @@index([source, status])
+  @@index([importType])
+}
+
+model UserXp {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  xpTotal   Int      @default(0)
+  level     Int      @default(1)
+  xpCurrent Int      @default(0)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  name          String
+  description   String
+  iconUrl       String?
+  unlockedAt    DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+model XpTransaction {
+  id         String   @id @default(cuid())
+  userId     String
+  actionType String
+  xpAmount   Int
+  multiplier Float    @default(1.0)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RedeemedReward {
+  id         String    @id @default(cuid())
+  userId     String
+  rewardType String
+  xpCost     Int
+  code       String
+  redeemedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Friendship {
+  id        String   @id @default(cuid())
+  userId1   String
+  userId2   String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+
+  @@unique([userId1, userId2])
+  @@index([userId1, status])
+  @@index([userId2, status])
+}
+
+model Challenge {
+  id           String   @id @default(cuid())
+  creatorId    String
+  name         String
+  description  String
+  goal         String
+  targetValue  Float
+  startDate    DateTime
+  endDate      DateTime
+  participants Int      @default(1)
+  createdAt    DateTime @default(now())
+}
+
+model CommunityPost {
+  id        String        @id @default(cuid())
+  userId    String
+  content   String
+  imageUrl  String?
+  postType  String
+  likes     Int           @default(0)
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments  PostComment[]
+
+  @@index([userId, createdAt])
+  @@index([postType, createdAt])
+}
+
+model PostComment {
+  id        String        @id @default(cuid())
+  postId    String
+  userId    String
+  content   String
+  createdAt DateTime      @default(now())
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model DailyCheckIn {
+  id           String   @id @default(cuid())
+  userId       String
+  mood         Int?
+  energyLevel  Int?
+  sleepQuality Int?
+  stressLevel  Int?
+  hydration    Int?
+  notes        String?
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model HabitStreak {
+  id              String    @id @default(cuid())
+  userId          String
+  habitType       String
+  currentStreak   Int       @default(0)
+  bestStreak      Int       @default(0)
+  lastCompletedAt DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@unique([userId, habitType])
+  @@index([userId, habitType])
+}
 
 enum UserRole {
   CLIENT
   ADMIN
   PARTNER
+  COACH
 }
 
 enum SubscriptionPlan {
@@ -67,45 +1018,6 @@ enum SubscriptionPlan {
   PRO
   ELITE
 }
-
-model User {
-  id            String   @id @default(cuid())
-  name          String?
-  email         String   @unique
-  emailVerified DateTime?
-  image         String?
-  password      String?
-  role          UserRole @default(CLIENT)
-  plan          SubscriptionPlan @default(FREE)
-  walletBalance Float @default(0.0)
-
-  accounts         Account[]
-  sessions         Session[]
-  profile          UserProfile?
-  dietary          DietaryPreference?
-  coachAssignment  CoachAssignment?
-  mealPlans        MealPlan[]
-  trainingPrograms TrainingProgram[]
-  trainingSessions TrainingSession[]
-  exerciseLogs     ExerciseLog[]
-  progressLogs     ProgressLog[]
-  foodPreferences  FoodPreference[]
-  referral         Referral?
-  partner          Partner?
-  partnerId        String?
-  aiUsageLogs      AiUsageLog[]
-  aiPreference     UserAiPreference?
-  auditLogsAsAdmin AdminAuditLog[]
-  notifications    Notification[]
-  partnerApplications PartnerApplication[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-// ──────────────────────────────────────
-// USER PROFILE
-// ──────────────────────────────────────
 
 enum GoalType {
   HEALTHY
@@ -156,80 +1068,6 @@ enum ExerciseAttributeValueEnum {
   OBLIQUES
 }
 
-
-model UserProfile {
-  id             String          @id @default(cuid())
-  userId         String          @unique
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  age            Int?
-  sex            Sex?
-  heightCm       Float?
-  weightKg       Float?
-  targetWeightKg Float?
-  bodyFatPct     Float?
-  goal           GoalType?
-  activityLevel  ActivityLevel?
-  tdee           Int?
-  experience     ExperienceLevel?
-  injuries       String?         @db.Text
-
-  // Training schedule
-  trainingDaysPerWeek  Int?
-  preferredWorkoutTime String?
-  workoutLocation      WorkoutLocation?
-  equipment            String[]
-  targetMuscles        String[]        @default([])
-
-  // Streaks & stats
-  currentStreak  Int      @default(0)
-  longestStreak  Int      @default(0)
-  lastWorkoutAt  DateTime?
-  totalWorkouts  Int      @default(0)
-
-  // Dynamic TDEE
-  dynamicTdee    Int      @default(2000)
-  lastTdeeSyncAt DateTime @default(now())
-
-  onboardingComplete Boolean @default(false)
-
-  updatedAt DateTime @updatedAt
-}
-
-// ──────────────────────────────────────
-// DIETARY PREFERENCES
-// ──────────────────────────────────────
-
-model DietaryPreference {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  restrictions String[]
-  allergies    String[]
-  cuisines     String[]
-  mealCount    Int      @default(3)
-  cookTime     String?
-
-  updatedAt DateTime @updatedAt
-}
-
-// ──────────────────────────────────────
-// COACH ASSIGNMENTS
-// ──────────────────────────────────────
-
-model CoachAssignment {
-  id         String   @id @default(cuid())
-  userId     String   @unique
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  coachId    String
-  assignedAt DateTime @default(now())
-}
-
-// ──────────────────────────────────────
-// MEAL PLANS
-// ──────────────────────────────────────
-
 enum PlanStatus {
   PENDING_REVIEW
   UNDER_REVIEW
@@ -238,109 +1076,10 @@ enum PlanStatus {
   ARCHIVED
 }
 
-model MealPlan {
-  id         String     @id @default(cuid())
-  userId     String
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  weekNumber   Int
-  startDate    DateTime
-  endDate      DateTime?
-  status       PlanStatus @default(PENDING_REVIEW)
-  totalKcal    Int?
-  proteinG     Float?
-  carbsG       Float?
-  fatG         Float?
-  safetyWarnings String[]
-  safetyBlockers String[]
-  shoppingList   Json?
-  notes          String?  @db.Text
-  aiModel        String?
-
-  meals  Meal[]
-  review PlanReview?
-  adaptations MealPlanAdaptation[]
-
-  createdAt DateTime @default(now())
-}
-
-model Meal {
-  id          String   @id @default(cuid())
-  mealPlanId  String
-  mealPlan    MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
-  userId      String
-
-  dayNumber   Int
-  mealNumber  Int
-  mealName    String
-  scheduledAt String?
-  totalKcal   Int?
-  proteinG    Float?
-  carbsG      Float?
-  fatG        Float?
-
-  foods MealFood[]
-}
-
-model MealFood {
-  id       String @id @default(cuid())
-  mealId   String
-  meal     Meal   @relation(fields: [mealId], references: [id], onDelete: Cascade)
-
-  foodId   String
-  foodName String
-  amountG  Float?
-  calories Int?
-  proteinG Float?
-  carbsG   Float?
-  fatG     Float?
-}
-
-// ──────────────────────────────────────
-// PLAN REVIEWS (AI Persona Delivery)
-// ──────────────────────────────────────
-
 enum ReviewStatus {
   PENDING
   DELIVERED
   READ
-}
-
-model PlanReview {
-  id          String       @id @default(cuid())
-  mealPlanId  String       @unique
-  mealPlan    MealPlan     @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
-
-  coachId     String
-  coachMessage String?     @db.Text
-  status      ReviewStatus @default(PENDING)
-  deliveredAt DateTime?
-
-  createdAt   DateTime     @default(now())
-}
-
-// ──────────────────────────────────────
-// TRAINING PROGRAMS
-// ──────────────────────────────────────
-
-model TrainingProgram {
-  id           String    @id @default(cuid())
-  userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  name         String
-  goal         GoalType
-  totalWeeks   Int       @default(4)
-  daysPerWeek  Int       @default(3)
-  startDate    DateTime?
-  endDate      DateTime?
-  status       String    @default("active")
-  generalNotes String?   @db.Text
-
-  aiModel      String?
-  sessions TrainingSession[]
-
-  createdAt DateTime @default(now())
 }
 
 enum SessionStatus {
@@ -350,170 +1089,11 @@ enum SessionStatus {
   SKIPPED
 }
 
-model TrainingSession {
-  id         String          @id @default(cuid())
-  programId  String
-  program    TrainingProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
-  userId     String
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  weekNumber       Int
-  dayOfWeek        Int        // 1=Mon, 7=Sun
-  scheduledDate    DateTime
-  sessionType      String
-  durationMin      Int
-  durationMinActual Int?
-  intensityLevel   String   @default("MODERATE") // "HIGH" | "MODERATE" | "LOW"
-  estimatedKcalBurn Int     @default(0)
-  warmupNotes      String?   @db.Text
-  cooldownNotes    String?   @db.Text
-  status           SessionStatus @default(SCHEDULED)
-  completedAt      DateTime?
-  notes            String?   @db.Text
-
-  exercises SessionExercise[]
-  logs      ExerciseLog[]
-  adaptations TrainingAdaptation[]
-
-  createdAt DateTime @default(now())
-}
-
-model SessionExercise {
-  id        String          @id @default(cuid())
-  sessionId String
-  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  exerciseName     String
-  primaryMuscles   String[]
-  secondaryMuscles String[]
-  sets             Int
-  repsTarget       String
-  restSeconds      Int
-  tempo            String?
-  notes            String?  @db.Text
-  orderIndex       Int      @default(0)
-}
-
-model ExerciseLog {
-  id        String          @id @default(cuid())
-  sessionId String
-  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  exerciseName  String
-  exerciseId    String?  // optional reference to exercise library
-  setNumber     Int
-  repsCompleted Int
-  weightKg      Float?
-  durationSec   Int?
-  rpe           Int?        // Rating of Perceived Exertion 1-10
-  loggedAt      DateTime    @default(now())
-
-  @@index([userId, loggedAt])
-  @@index([exerciseId, userId])
-}
-
-// ──────────────────────────────────────
-// PROGRESS LOGS
-// ──────────────────────────────────────
-
-model ProgressLog {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  loggedAt    DateTime @default(now())
-  weightKg    Float?
-  bodyFatPct  Float?
-  energyLevel Int?
-  sleepHours  Float?
-  steps       Int?
-  waterCups   Int?
-  moodScore   Int?
-  notes       String?  @db.Text
-
-  // Body measurements (cm)
-  chestCm     Float?
-  waistCm     Float?
-  hipsCm      Float?
-  armsCm      Float?
-  thighsCm    Float?
-
-  // Progress photo
-  photoUrl    String?
-}
-
-// ──────────────────────────────────────
-// FOOD DATABASE
-// ──────────────────────────────────────
-
-model Food {
-  id         String   @id
-  name       String
-  brand      String?
-  calories   Int?
-  proteinG   Float?
-  carbsG     Float?
-  fatG       Float?
-  fiberG     Float?
-  servingG   Float?
-  isCustom   Boolean  @default(false)
-  isFeatured Boolean  @default(false)
-
-  preferences FoodPreference[]
-
-  createdAt DateTime @default(now())
-}
-
-model FoodPreference {
-  id     String  @id @default(cuid())
-  userId String
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  foodId String
-  food   Food    @relation(fields: [foodId], references: [id], onDelete: Cascade)
-  liked  Boolean
-
-  @@unique([userId, foodId])
-}
-
-// ──────────────────────────────────────
-// PARTNERS & REFERRALS
-// ──────────────────────────────────────
-
 enum PartnerTier {
   BRONZE
   SILVER
   GOLD
   PLATINUM
-}
-
-model Partner {
-  id             String      @id @default(cuid())
-  userId         String      @unique
-  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  name                     String
-  email                    String?
-  referralCode             String      @unique
-  tier                     PartnerTier @default(BRONZE)
-  commissionRate           Float       @default(0.15)
-  monthlyTarget            Int         @default(0)
-  totalReferrals           Int         @default(0)
-  totalEarned              Float       @default(0)
-  payoutMethod             String?
-  payoutDetails            Json?
-  chapaSubaccountId        String?
-  nextTierReferralsNeeded  Int         @default(0)
-  maxReferralsOverride     Int?
-  customBrandingAssets     Json?
-
-  referrals      Referral[]
-  commissions    Commission[]
-  payouts        PartnerPayout[]
-  referralClicks ReferralClick[]
-
-  createdAt DateTime @default(now())
 }
 
 enum ReferralStatus {
@@ -522,61 +1102,17 @@ enum ReferralStatus {
   CHURNED
 }
 
-model Referral {
-  id        String         @id @default(cuid())
-  userId    String         @unique
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  partnerId String
-  partner   Partner        @relation(fields: [partnerId], references: [id])
-
-  status    ReferralStatus @default(PENDING)
-  createdAt DateTime       @default(now())
-
-  commissions Commission[]
-
-  ltv                  Float             @default(0)
-  engagementScore      Int               @default(0)
-  lastActiveAt         DateTime?
-  churnedAt            DateTime?
-  shareProgressConsent Boolean           @default(false)
-}
-
 enum CommissionStatus {
   PENDING
   PAID
 }
-
-model Commission {
-  id        String           @id @default(cuid())
-  partnerId String
-  partner   Partner          @relation(fields: [partnerId], references: [id])
-  referralId String
-  referral  Referral         @relation(fields: [referralId], references: [id])
-
-  amount              Float
-  month               String
-  status              CommissionStatus @default(PENDING)
-  paidAt              DateTime?
-  stripePayoutId      String?
-  subscriptionEventId String?
-  clientAmount        Float?
-  fxRate              Float?
-
-  createdAt DateTime @default(now())
-
-  @@index([partnerId, month])
-  @@index([referralId])
-}
-
-// ──────────────────────────────────────
-// AI GOVERNANCE (Super Admin — Phase 1)
-// ──────────────────────────────────────
 
 enum AiProvider {
   GEMINI
   OPENAI
   ANTHROPIC
   GROK
+  OPENROUTER
 }
 
 enum AiTaskType {
@@ -586,365 +1122,6 @@ enum AiTaskType {
   REVIEW_GENERATION
   SAFETY_CHECK
 }
-
-/// Global per-provider configuration (API key, model, cost rates, priority)
-model AiProviderConfig {
-  id          String     @id @default(cuid())
-  provider    AiProvider @unique
-  apiKey      String?    @db.Text  // AES-256-GCM encrypted
-  modelName   String
-  isActive    Boolean    @default(true)
-  priority    Int        @default(0)  // Lower = higher priority in fallback chain
-  costPer1kInputTokens  Float @default(0)
-  costPer1kOutputTokens Float @default(0)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-}
-
-/// Per-user AI provider preference (overrides global defaults)
-model UserAiPreference {
-  id                String      @id @default(cuid())
-  userId            String      @unique
-  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  primaryProvider   AiProvider?
-  fallbackChain     AiProvider[] // Ordered, e.g. [GEMINI, OPENAI, ANTHROPIC]
-  customKeyOverride String?     @db.Text // AES-256-GCM encrypted per-user key
-  notes             String?     @db.Text
-  updatedByAdminId  String?
-
-  // ── Personalisation ──────────────────────────────────────
-  /// Force a specific Gemini model tier for this user (overrides routing)
-  geminiModelTierOverride String? // "PRO" | "FLASH" | "LITE"
-  /// AI coach communication persona style
-  personaStyle     String?   // "technical" | "motivational" | "clinical" | "friendly"
-  /// ISO 639-1 language code for AI responses (default: "en")
-  responseLanguage String?   @default("en")
-  /// How verbose the AI should be in responses
-  verbosityLevel   String?   @default("detailed") // "concise" | "detailed" | "comprehensive"
-  /// Admin-injected custom instructions appended to every system prompt
-  systemPromptOverride String? @db.Text
-
-  updatedAt         DateTime    @updatedAt
-}
-
-/// Full AI usage log — every token consumed by every generation call
-model AiUsageLog {
-  id               String     @id @default(cuid())
-  userId           String
-  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  taskType         AiTaskType
-  provider         AiProvider
-  model            String
-  promptTokens     Int
-  completionTokens Int
-  totalTokens      Int
-  estimatedCost    Float      // USD
-  success          Boolean
-  errorMessage     String?    @db.Text
-  relatedId        String?    // mealPlanId, programId, or chatId
-
-  // ── Gemini-specific telemetry ───────────────────────────────
-  geminiKeySlot       Int?    // which pool key was used (1–5)
-  geminiModelTier     String? // "FLASH" | "PRO" | "LITE"
-  systemPromptVersion String? // short hash of systemInstruction for dedup analytics
-  systemPromptTokens  Int?    // tokens consumed by the system prompt alone
-  retryCount          Int?    // how many key retries before success
-
-  createdAt        DateTime   @default(now())
-
-  @@index([userId, createdAt])
-  @@index([provider, createdAt])
-  @@index([taskType, createdAt])
-  @@index([geminiKeySlot, createdAt])
-  @@index([geminiModelTier, createdAt])
-}
-
-// ──────────────────────────────────────
-// ADMIN GOVERNANCE
-// ──────────────────────────────────────
-
-/// Immutable audit trail of every admin action
-model AdminAuditLog {
-  id          String   @id @default(cuid())
-  adminUserId String
-  adminUser   User     @relation(fields: [adminUserId], references: [id])
-  action      String   // e.g. "VIEW_CREDENTIALS", "IMPERSONATE_USER", "APPROVE_PAYOUT"
-  targetType  String?  // "User", "Partner", "MealPlan"
-  targetId    String?
-  details     Json?    // { before, after, reason }
-  ipAddress   String?
-  userAgent   String?
-  createdAt   DateTime @default(now())
-
-  @@index([adminUserId, createdAt])
-  @@index([action, createdAt])
-}
-
-/// Time-limited admin impersonation sessions
-model ImpersonationSession {
-  id            String    @id @default(cuid())
-  adminUserId   String
-  targetUserId  String
-  token         String    @unique
-  expiresAt     DateTime
-  reason        String?   @db.Text
-  createdAt     DateTime  @default(now())
-  revokedAt     DateTime?
-
-  @@index([token])
-  @@index([adminUserId, createdAt])
-}
-
-/// Admin-triggered partner payouts
-model PartnerPayout {
-  id                String          @id @default(cuid())
-  partnerId         String
-  partner           Partner         @relation(fields: [partnerId], references: [id])
-  amount            Float
-  month             String          // e.g. "2026-05"
-  status            CommissionStatus @default(PENDING)
-  approvedByAdminId String?
-  stripeTransferId  String?
-  provider          String          @default("stripe") // 'stripe' | 'chapa'
-  transferId        String?
-  failureReason     String?
-  notes             String?         @db.Text
-  createdAt         DateTime        @default(now())
-  processedAt       DateTime?
-
-  @@index([partnerId, createdAt])
-}
-
-model ReferralProgramConfig {
-  id                    String   @id @default("global")   // singleton
-  isActive              Boolean  @default(true)
-  maxReferralsPerPartner Int     @default(50)             // global cap
-  minPayoutThresholdUsd  Float   @default(10.0)
-
-  // Per-tier commission rates & referral caps (stored as JSON)
-  tierConfig            Json     // { BRONZE, SILVER, GOLD, PLATINUM } × { commissionRate, maxReferrals, nextTierAt }
-
-  updatedAt             DateTime @updatedAt
-  updatedByAdminId      String?
-}
-
-model ReferralMessageTemplate {
-  id          String   @id @default(cuid())
-  name        String                           // e.g. "Default Invite", "WhatsApp Short"
-  channel     String   @default("general")     // general | email | sms | whatsapp
-  subject     String?                          // for email templates
-  body        String   @db.Text               // supports {referralCode}, {partnerName}, {appUrl} placeholders
-  isDefault   Boolean  @default(false)
-  isActive    Boolean  @default(true)
-  usageCount  Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  createdByAdminId String?
-}
-
-// ──────────────────────────────────────
-// ADVERTISEMENTS & NOTIFICATIONS
-// ──────────────────────────────────────
-
-model AdCampaign {
-  id          String             @id @default(cuid())
-  title       String
-  description String?            @db.Text
-  imageUrl    String?            @db.Text
-  targetUrl   String             @db.Text
-  targetPlans SubscriptionPlan[]
-  status      String             @default("ACTIVE") // ACTIVE, INACTIVE, ARCHIVED
-  views       Int                @default(0)
-  clicks      Int                @default(0)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
-}
-
-model ProcessedWebhookEvent {
-  id          String   @id // stripe event ID or chapa transaction ID/reference
-  provider    String   // "stripe" or "chapa"
-  processedAt DateTime @default(now())
-}
-
-model SubscriptionEvent {
-  id          String   @id @default(cuid())
-  userId      String
-  referralId  String?
-  provider    String   // 'stripe' | 'chapa'
-  eventType   String   // 'checkout', 'invoice_paid', 'refund', 'cancel'
-  amount      Float
-  currency    String
-  externalId  String   // stripe_session/invoice or chapa tx_ref
-  month       String
-  createdAt   DateTime @default(now())
-
-  @@index([referralId, createdAt])
-}
-
-model Notification {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title       String
-  body        String   @db.Text
-  category    String   // STREAK, WORKOUT, DIET, BILLING, SYSTEM, ALERT, PROMOTION
-  status      String   @default("unread") // unread, read, archived
-  actions     Json?    // Store optional NotificationAction[] as JSON
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([userId, status, createdAt])
-}
-
-// ──────────────────────────────────────
-// GEMINI KEY POOL
-// ──────────────────────────────────────
-
-/// Tracks per-key Gemini API health, rate limit state, and rotation metadata.
-/// Synced from GEMINI_API_KEY_{slot} env vars on startup.
-model GeminiKeyPool {
-  id             String    @id @default(cuid())
-  slot           Int       @unique   // 1, 2, 3... matches GEMINI_API_KEY_{slot}
-  alias          String?             // e.g. "Primary", "Backup-A"
-  isActive       Boolean   @default(true)
-  /// 0.0–1.0. Decays on errors, recovers passively over time.
-  healthScore    Float     @default(1.0)
-  totalRequests  Int       @default(0)
-  totalErrors    Int       @default(0)
-  rateLimitedAt  DateTime?           // when this key last hit 429
-  rateLimitUntil DateTime?           // backoff expiry — key is skipped until then
-  lastUsedAt     DateTime?
-  updatedAt      DateTime  @updatedAt
-}
-
-// ──────────────────────────────────────
-// ADVANCED FEATURES (Phase 2-5)
-// ──────────────────────────────────────
-
-// Partner application flow
-model PartnerApplication {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  fullName              String
-  email                 String
-  socialMediaHandles    Json?
-  promotionChannels     String[]
-  audienceDemographics  Json?
-  mediaKitUrl           String?
-  description           String   @db.Text
-  status                String   @default("pending") // pending, approved, rejected
-  reviewedAt            DateTime?
-  reviewedBy            String?
-  reviewNotes           String?  @db.Text
-
-  createdAt DateTime @default(now())
-
-  @@index([status, createdAt])
-}
-
-// Referral click tracking
-model ReferralClick {
-  id        String   @id @default(cuid())
-  partnerId String
-  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-
-  sourceUrl  String?
-  userAgent  String?
-  ipAddress  String?
-
-  createdAt DateTime @default(now())
-
-  @@index([partnerId, createdAt])
-}
-
-// Meal plan adaptation records
-model MealPlanAdaptation {
-  id         String   @id @default(cuid())
-  mealPlanId String
-  mealPlan   MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
-
-  adherenceScore  Int
-  weightChange    Float
-  energyLevel     Int
-  moodScore       Int
-  macroAdjustment Json?
-  swapSuggestions Json?
-
-  createdAt DateTime @default(now())
-}
-
-// Training adaptation records
-model TrainingAdaptation {
-  id        String          @id @default(cuid())
-  sessionId String
-  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  performanceMetrics Json
-  analysis           Json?
-  recommendations    Json?
-  feedback           String? @db.Text
-
-  createdAt DateTime @default(now())
-}
-
-// Chapa payment records (for direct Chapa API usage)
-model ChapaPayment {
-  id          String   @id @default(cuid())
-  userId      String
-  reference   String   @unique
-  tx_ref      String   @unique
-  amount      Float
-  currency    String   @default("ETB")
-  paymentMethod String?
-  status      String   @default("pending")
-  paymentType String?  // subscription, usage_based, payout
-  chapaResponse Json?
-  verifiedAt  DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, createdAt])
-  @@index([tx_ref])
-}
-
-// Chapa webhook events
-model ChapaWebhook {
-  id        String   @id @default(cuid())
-  eventType String?
-  txRef     String?
-  status    String?
-  amount    Float?
-  payload   Json?
-  processed Boolean  @default(false)
-  processedAt DateTime?
-
-  createdAt DateTime @default(now())
-
-  @@index([txRef])
-}
-
-// Chapa transfers (partner payouts via Chapa)
-model ChapaTransfer {
-  id              String   @id @default(cuid())
-  partnerId       String
-  amount          Float
-  currency        String   @default("ETB")
-  recipientAccount String?
-  recipientBank   String?
-  status          String   @default("pending")
-  chapaTransferId String?
-
-  createdAt   DateTime @default(now())
-  completedAt DateTime?
-
-  @@index([partnerId, createdAt])
-}
-// ──────────────────────────────────────
-// EXERCISE DATABASE (Integrated from GitHub repos)
-// ──────────────────────────────────────
 
 enum ExerciseType {
   STRENGTH
@@ -978,67 +1155,6 @@ enum EquipmentType {
   SMITH_MACHINE
   NONE
 }
-
-model Exercise {
-  id               String          @id @default(cuid())
-  externalId       String?         @unique // from exercisedb API
-  name             String
-  slug             String          @unique
-  type             ExerciseType
-  category         ExerciseCategory?
-  
-  // Muscle targeting
-  primaryMuscles   String[]
-  secondaryMuscles String[]
-  
-  // Equipment & location
-  equipment        EquipmentType[]
-  workoutLocation  WorkoutLocation[]
-  
-  // Instructions & media
-  instructions     String[]        @db.Text
-  steps            String[]        @db.Text
-  notes            String?         @db.Text
-  tips             String[]        @db.Text
-  
-  // Media assets
-  imageUrl         String?
-  videoUrl         String?
-  gifUrl           String?
-  thumbnailUrl     String?
-  
-  // Metadata
-  difficulty       ExperienceLevel @default(INTERMEDIATE)
-  estimatedDuration Int?           // in seconds
-  caloriesBurnRate Float?          // per minute
-  
-  // Variations & alternatives
-  variations       String[]
-  relatedExerciseIds String[]
-  
-  // Keywords for AI search
-  keywords         String[]
-  
-  // Source tracking
-  dataSource       String?         // "exercisedb", "longhaul", "custom"
-  isVerified       Boolean         @default(false)
-  isActive         Boolean         @default(true)
-  
-  // Usage stats
-  usageCount       Int             @default(0)
-  lastUsedAt       DateTime?
-  
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  
-  @@index([type, difficulty])
-  @@index([slug])
-  @@index([dataSource])
-}
-
-// ──────────────────────────────────────
-// RECIPE DATABASE (Integrated from GitHub repos)
-// ──────────────────────────────────────
 
 enum CuisineType {
   ETHIOPIAN
@@ -1083,94 +1199,6 @@ enum DietaryRestriction {
   HIGH_PROTEIN
 }
 
-model Recipe {
-  id               String              @id @default(cuid())
-  externalId       String?             @unique
-  name             String
-  slug             String              @unique
-  description      String?             @db.Text
-  
-  // Classification
-  cuisine          CuisineType[]
-  mealType         MealType[]
-  dietaryTags      DietaryRestriction[]
-  
-  // Nutrition (per serving)
-  servings         Int                 @default(1)
-  calories         Int?
-  proteinG         Float?
-  carbsG           Float?
-  fatG             Float?
-  fiberG           Float?
-  sugarG           Float?
-  sodiumMg         Float?
-  
-  // Cooking details
-  prepTimeMin      Int?
-  cookTimeMin      Int?
-  totalTimeMin     Int?
-  difficulty       String?             // "easy", "medium", "hard"
-  
-  // Recipe content
-  ingredients      Json                // Array of {name, amount, unit, notes}
-  instructions     String[]            @db.Text
-  tips             String[]            @db.Text
-  notes            String?             @db.Text
-  
-  // Media
-  imageUrl         String?
-  videoUrl         String?
-  
-  // Metadata
-  author           String?
-  sourceUrl        String?
-  dataSource       String?             // "ethiopian-recipes", "recipes-db", "custom"
-  
-  // AI optimization
-  keywords         String[]
-  allergens        String[]
-  seasonality      String[]            // "spring", "summer", "fall", "winter", "year-round"
-  
-  // User engagement
-  isVerified       Boolean             @default(false)
-  isActive         Boolean             @default(true)
-  usageCount       Int                 @default(0)
-  averageRating    Float?
-  
-  // Country-specific
-  countryOrigin    String?
-  regionalVariant  String?
-  
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
-  
-  ratings          RecipeRating[]
-  
-  @@index([cuisine])
-  @@index([mealType])
-  @@index([slug])
-  @@index([dataSource])
-  @@index([countryOrigin])
-}
-
-model RecipeRating {
-  id        String   @id @default(cuid())
-  recipeId  String
-  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
-  userId    String
-  rating    Int      // 1-5
-  comment   String?  @db.Text
-  
-  createdAt DateTime @default(now())
-  
-  @@unique([recipeId, userId])
-  @@index([recipeId])
-}
-
-// ──────────────────────────────────────
-// AI SYSTEM PROMPTS (Admin Customizable)
-// ──────────────────────────────────────
-
 enum PromptCategory {
   MEAL_PLANNING
   TRAINING_DESIGN
@@ -1181,122 +1209,10 @@ enum PromptCategory {
   MOTIVATION
 }
 
-model SystemPromptTemplate {
-  id               String          @id @default(cuid())
-  name             String
-  category         PromptCategory
-  version          String          @default("1.0")
-  
-  // Core prompt content
-  basePrompt       String          @db.Text
-  
-  // Customization variables
-  variables        Json            // {country, language, culturalContext, etc}
-  
-  // Conditional logic
-  conditions       Json?           // Rules for when to use this prompt
-  
-  // Country/Region specific
-  targetCountries  String[]        // ["ET", "US", "KE", etc] - empty = global
-  targetLanguages  String[]        // ["en", "am", "sw", etc]
-  
-  // Behavioral customization
-  userBehaviorTags String[]        // ["beginner", "advanced", "injured", etc]
-  
-  // Status
-  isActive         Boolean         @default(true)
-  isDefault        Boolean         @default(false)
-  priority         Int             @default(0)
-  
-  // Usage tracking
-  usageCount       Int             @default(0)
-  successRate      Float?
-  
-  // Metadata
-  createdBy        String?
-  approvedBy       String?
-  notes            String?         @db.Text
-  
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  
-  @@index([category, isActive])
-  @@index([targetCountries])
-}
-
-// ──────────────────────────────────────
-// CULTURAL & REGIONAL PREFERENCES
-// ──────────────────────────────────────
-
-model CulturalProfile {
-  id               String   @id @default(cuid())
-  countryCode      String   @unique // ISO 3166-1 alpha-2
-  countryName      String
-  
-  // Dietary preferences
-  commonCuisines   CuisineType[]
-  commonIngredients String[]
-  avoidedFoods     String[]
-  mealTimings      Json     // {breakfast: "7:00", lunch: "13:00", dinner: "20:00"}
-  
-  // Training preferences
-  popularExercises String[]
-  culturalConsiderations String[] @db.Text
-  
-  // Language & communication
-  primaryLanguage  String
-  secondaryLanguages String[]
-  communicationStyle String? // "formal", "casual", "motivational"
-  
-  // Measurement preferences
-  useMetric        Boolean  @default(true)
-  currency         String   @default("USD")
-  
-  // AI behavior
-  aiPersonaStyle   String?  // "technical", "friendly", "motivational"
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  
-  @@index([countryCode])
-}
-
-// ──────────────────────────────────────
-// DATA IMPORT TRACKING
-// ──────────────────────────────────────
-
 enum ImportStatus {
   PENDING
   IN_PROGRESS
   COMPLETED
   FAILED
   PARTIAL
-}
-
-model DataImport {
-  id               String       @id @default(cuid())
-  source           String       // "exercisedb", "longhaul", "ethiopian-recipes", etc
-  sourceUrl        String?
-  importType       String       // "exercises", "recipes", "meals"
-  
-  status           ImportStatus @default(PENDING)
-  
-  // Statistics
-  totalRecords     Int          @default(0)
-  successCount     Int          @default(0)
-  failureCount     Int          @default(0)
-  duplicateCount   Int          @default(0)
-  
-  // Error tracking
-  errors           Json?        // Array of error messages
-  
-  // Metadata
-  startedAt        DateTime?
-  completedAt      DateTime?
-  importedBy       String?
-  
-  createdAt        DateTime     @default(now())
-  
-  @@index([source, status])
-  @@index([importType])
 }

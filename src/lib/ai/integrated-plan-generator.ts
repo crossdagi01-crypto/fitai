@@ -394,7 +394,7 @@ Return a JSON object with this structure:
       return JSON.parse(jsonMatch[0]);
     } catch (error) {
       console.error('Failed to parse meal plan response:', error);
-      throw new Error('Invalid meal plan format from AI');
+      throw new Error('Invalid meal plan format from AI', { cause: error });
     }
   }
 
@@ -409,7 +409,7 @@ Return a JSON object with this structure:
       return JSON.parse(jsonMatch[0]);
     } catch (error) {
       console.error('Failed to parse training plan response:', error);
-      throw new Error('Invalid training plan format from AI');
+      throw new Error('Invalid training plan format from AI', { cause: error });
     }
   }
 
@@ -479,7 +479,7 @@ Return a JSON object with this structure:
         totalWeeks: request.totalWeeks,
         daysPerWeek: data.weeks[0]?.sessions.length || 3,
         startDate: request.startDate,
-        status: 'active',
+        status: 'pending_review',
         generalNotes: data.notes,
         sessions: {
           create: data.weeks.flatMap((week: any) =>

@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -67,7 +68,7 @@ export async function GET(req: NextRequest) {
       }
     });
   } catch (error: any) {
-    console.error('[RECIPES_GET_ERROR]', error);
+    logger.error('[RECIPES_GET_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to fetch recipes' },
       { status: 500 }
@@ -156,14 +157,14 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    console.log('[RECIPE_CREATED]', recipe.id);
+    logger.info('[RECIPE_CREATED]', { id: recipe.id });
 
     return NextResponse.json({
       success: true,
       recipe
     });
   } catch (error: any) {
-    console.error('[RECIPE_CREATE_ERROR]', error);
+    logger.error('[RECIPE_CREATE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to create recipe' },
       { status: 500 }
@@ -218,14 +219,14 @@ export async function PUT(req: NextRequest) {
       data: updateData
     });
 
-    console.log('[RECIPE_UPDATED]', recipe.id);
+    logger.info('[RECIPE_UPDATED]', { id: recipe.id });
 
     return NextResponse.json({
       success: true,
       recipe
     });
   } catch (error: any) {
-    console.error('[RECIPE_UPDATE_ERROR]', error);
+    logger.error('[RECIPE_UPDATE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to update recipe' },
       { status: 500 }
@@ -267,14 +268,14 @@ export async function DELETE(req: NextRequest) {
       await prisma.recipe.delete({
         where: { id }
       });
-      console.log('[RECIPE_DELETED_HARD]', id);
+      logger.info('[RECIPE_DELETED_HARD]', { id });
     } else {
       // Soft delete
       await prisma.recipe.update({
         where: { id },
         data: { isActive: false }
       });
-      console.log('[RECIPE_DELETED_SOFT]', id);
+      logger.info('[RECIPE_DELETED_SOFT]', { id });
     }
 
     return NextResponse.json({
@@ -282,7 +283,7 @@ export async function DELETE(req: NextRequest) {
       message: hardDelete ? 'Recipe permanently deleted' : 'Recipe deactivated'
     });
   } catch (error: any) {
-    console.error('[RECIPE_DELETE_ERROR]', error);
+    logger.error('[RECIPE_DELETE_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to delete recipe' },
       { status: 500 }

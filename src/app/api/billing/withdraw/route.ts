@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getChapa } from '@/lib/chapa/client';
 import { prisma } from '@/lib/prisma';
@@ -78,6 +79,7 @@ export async function POST(req: NextRequest) {
           provider: 'chapa',
           eventType: 'withdrawal_paid',
           amount: amount,
+          amountCents: Math.round(amount * 100),
           currency: 'ETB',
           externalId: signExternalId(session.user.id, 'withdrawal_paid', amount, 'ETB', txRef),
           month: currentMonth
@@ -99,12 +101,12 @@ export async function POST(req: NextRequest) {
         reference: txRef
       });
 
-      console.log(
+      logger.info(
         `[WITHDRAWAL_SUCCESS] Transferred ${amount} ETB to ${accountName} (Bank: ${bankCode}). Ref: ${txRef}`
       );
       return NextResponse.json({ success: true, balance: result.updatedUser.walletBalance });
     } catch (chapaErr) {
-      console.error(
+      logger.error(
         '[CHAPA_TRANSFER_API_ERROR] Chapa transfer execution failed. Deductions will remain logged.',
         chapaErr
       );
@@ -134,7 +136,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     if (err instanceof Error && err.message === 'RECONCILIATION_FAIL') {
-      console.error(
+      logger.error(
         `[ANTI_FRAUD_ALERT] User ${userId} attempted a withdrawal but failed reconciliation audit!`
       );
       return NextResponse.json(
@@ -146,7 +148,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
     const errMsg = err instanceof Error ? err.message : 'Failed to process withdrawal';
-    console.error('[WITHDRAWAL_ERROR]', err);
+    logger.error('[WITHDRAWAL_ERROR]', err);
     return NextResponse.json({ error: errMsg }, { status: 500 });
   }
 }

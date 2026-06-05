@@ -129,8 +129,11 @@ export function AdvancedMealFeatures({ mealPlanId, showUnifiedBuilder = false }:
     try {
       const res = await fetch(`/api/meals/barcode?code=${encodeURIComponent(barcodeInput.trim())}`);
       const data = await res.json();
-      if (res.ok) {
-        setBarcodeResult(data);
+      if (res.ok && data.nutrition) {
+        setBarcodeResult({
+          ...data.nutrition,
+          servingSize: data.nutrition.servingSize || '100g'
+        });
       } else {
         setBarcodeError(data.error || 'Product not found');
       }

@@ -16,8 +16,7 @@ export default async function AdminReviewsPage() {
   if (!session?.user?.id) redirect('/auth/sign-in');
   if (session.user.role !== 'ADMIN') redirect('/dashboard/overview');
 
-  const plans = await prisma.mealPlan.findMany({
-    where: { status: { in: ['PENDING_REVIEW', 'FLAGGED', 'UNDER_REVIEW'] } },
+  const mealPlans = await prisma.mealPlan.findMany({
     orderBy: { createdAt: 'desc' },
     include: {
       user: { select: { name: true, email: true, profile: { select: { goal: true } } } },
@@ -26,20 +25,69 @@ export default async function AdminReviewsPage() {
     }
   });
 
-  const allPlans = await prisma.mealPlan.findMany({
+  const trainingPrograms = await prisma.trainingProgram.findMany({
     orderBy: { createdAt: 'desc' },
-    take: 100,
     include: {
-      user: { select: { name: true, email: true } },
-      review: true
+      user: { select: { name: true, email: true, profile: { select: { goal: true } } } }
     }
   });
+
+  const normalizedMealPlans = mealPlans.map((p) => ({
+    id: p.id,
+    type: 'meal' as const,
+    userId: p.userId,
+    userName: p.user.name ?? 'Unknown',
+    userEmail: p.user.email,
+    userGoal: p.user.profile?.goal ?? null,
+    weekNumber: p.weekNumber,
+    totalKcal: p.totalKcal,
+    proteinG: p.proteinG,
+    carbsG: p.carbsG,
+    fatG: p.fatG,
+    status: p.status,
+    safetyWarnings: p.safetyWarnings,
+    safetyBlockers: p.safetyBlockers,
+    hasReview: !!p.review,
+    createdAt: p.createdAt.toISOString()
+  }));
+
+  const normalizedTrainingPrograms = trainingPrograms.map((p) => {
+    let status = 'PENDING_REVIEW';
+    if (p.status === 'active') status = 'APPROVED';
+    if (p.status === 'flagged') status = 'FLAGGED';
+    if (p.status === 'archived') status = 'ARCHIVED';
+    if (p.status === 'pending_review') status = 'PENDING_REVIEW';
+    if (p.status === 'under_review') status = 'UNDER_REVIEW';
+
+    return {
+      id: p.id,
+      type: 'training' as const,
+      userId: p.userId,
+      userName: p.user.name ?? 'Unknown',
+      userEmail: p.user.email,
+      userGoal: p.user.profile?.goal ?? null,
+      weekNumber: p.totalWeeks,
+      totalKcal: null,
+      proteinG: null,
+      carbsG: null,
+      fatG: null,
+      status,
+      safetyWarnings: [],
+      safetyBlockers: [],
+      hasReview: !!p.generalNotes,
+      createdAt: p.createdAt.toISOString()
+    };
+  });
+
+  const plans = [...normalizedMealPlans, ...normalizedTrainingPrograms].toSorted(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 
   const stats = {
     pending: plans.filter((p) => p.status === 'PENDING_REVIEW').length,
     flagged: plans.filter((p) => p.status === 'FLAGGED').length,
     underReview: plans.filter((p) => p.status === 'UNDER_REVIEW').length,
-    totalApproved: allPlans.filter((p) => p.status === 'APPROVED').length
+    totalApproved: plans.filter((p) => p.status === 'APPROVED').length
   };
 
   return (
@@ -48,7 +96,7 @@ export default async function AdminReviewsPage() {
         <div>
           <h1 className='text-2xl font-bold'>Plan Reviews</h1>
           <p className='text-sm text-muted-foreground mt-1'>
-            Review, approve, and flag AI-generated nutrition plans
+            Review, approve, and flag AI-generated nutrition and training plans
           </p>
         </div>
 
@@ -96,25 +144,7 @@ export default async function AdminReviewsPage() {
           })}
         </div>
 
-        <AdminFullReviewQueue
-          plans={plans.map((p) => ({
-            id: p.id,
-            userId: p.userId,
-            userName: p.user.name ?? 'Unknown',
-            userEmail: p.user.email,
-            userGoal: p.user.profile?.goal ?? null,
-            weekNumber: p.weekNumber,
-            totalKcal: p.totalKcal,
-            proteinG: p.proteinG,
-            carbsG: p.carbsG,
-            fatG: p.fatG,
-            status: p.status,
-            safetyWarnings: p.safetyWarnings,
-            safetyBlockers: p.safetyBlockers,
-            hasReview: !!p.review,
-            createdAt: p.createdAt.toISOString()
-          }))}
-        />
+        <AdminFullReviewQueue plans={plans} />
       </div>
     </PageContainer>
   );

@@ -1,5 +1,7 @@
 import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { planGenerator } from '@/lib/ai/integrated-plan-generator';
+import { rejectIfAiRateLimited } from '@/lib/rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -13,6 +15,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const rateLimitResponse = await rejectIfAiRateLimited(session.user.id);
+    if (rateLimitResponse) return rateLimitResponse;
+
     const body = await req.json();
     const { programName = 'Custom Training Program', totalWeeks = 4, startDate } = body;
 
@@ -21,7 +26,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'startDate is required' }, { status: 400 });
     }
 
-    console.log('[TRAINING_PLAN_GENERATE] Starting generation for user:', session.user.id);
+    logger.info('[TRAINING_PLAN_GENERATE] Starting generation for user', {
+      userId: session.user.id
+    });
 
     // Generate training plan using AI + exercise database
     const trainingProgram = await planGenerator.generateTrainingPlan({
@@ -31,7 +38,7 @@ export async function POST(req: NextRequest) {
       startDate: new Date(startDate)
     });
 
-    console.log('[TRAINING_PLAN_GENERATE] ✅ Training plan generated successfully');
+    logger.info('[TRAINING_PLAN_GENERATE] ✅ Training plan generated successfully');
 
     return NextResponse.json({
       success: true,
@@ -48,7 +55,7 @@ export async function POST(req: NextRequest) {
       }
     });
   } catch (error: any) {
-    console.error('[TRAINING_PLAN_GENERATE_ERROR]', error);
+    logger.error('[TRAINING_PLAN_GENERATE_ERROR]', error);
     return NextResponse.json(
       {
         error: error.message || 'Failed to generate training plan',
@@ -94,7 +101,7 @@ export async function GET(req: NextRequest) {
       trainingPrograms
     });
   } catch (error: any) {
-    console.error('[TRAINING_PLAN_HISTORY_ERROR]', error);
+    logger.error('[TRAINING_PLAN_HISTORY_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to get training plan history' },
       { status: 500 }

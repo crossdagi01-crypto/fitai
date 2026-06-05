@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getChapa } from '@/lib/chapa/client';
 import { z } from 'zod';
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[CHAPA_DEPOSIT_ERROR]', err);
+    logger.error('[CHAPA_DEPOSIT_ERROR]', err);
     return NextResponse.json({ error: 'Failed to create Chapa deposit session' }, { status: 500 });
   }
 }

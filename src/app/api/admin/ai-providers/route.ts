@@ -1,9 +1,10 @@
-/**
+﻿/**
  * GET  /api/admin/ai-providers  — list all configs (masked keys)
  * POST /api/admin/ai-providers  — upsert a provider config (plaintext key encrypted before save)
  * POST /api/admin/ai-providers/health  — run health check on all providers
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAiProviderConfigs, upsertAiProviderConfig } from '@/features/admin/api/service';
@@ -31,7 +32,7 @@ export async function GET(_req: NextRequest) {
     const configs = await getAiProviderConfigs();
     return NextResponse.json(configs);
   } catch (err) {
-    console.error('[ADMIN_AI_PROVIDERS_GET_ERROR]', err);
+    logger.error('[ADMIN_AI_PROVIDERS_GET_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch provider configs' }, { status: 500 });
   }
 }
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ success: true });
   } catch (err) {
-    console.error('[ADMIN_AI_PROVIDERS_POST_ERROR]', err);
+    logger.error('[ADMIN_AI_PROVIDERS_POST_ERROR]', err);
     return NextResponse.json({ error: 'Failed to save provider config' }, { status: 500 });
   }
 }

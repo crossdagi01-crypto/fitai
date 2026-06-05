@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { NextResponse } from 'next/server';
 import { getReferralProgramStats, getPartnersQuotaStatus } from '@/features/admin/api/service';
 
@@ -13,7 +14,7 @@ export async function GET() {
     const quotaStatus = await getPartnersQuotaStatus();
     return NextResponse.json({ stats, quotaStatus });
   } catch (err) {
-    console.error('[GET_REFERRAL_STATS_ERROR]', err);
+    logger.error('[GET_REFERRAL_STATS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch referral stats' }, { status: 500 });
   }
 }

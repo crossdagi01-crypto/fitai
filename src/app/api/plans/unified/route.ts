@@ -1,5 +1,7 @@
 import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { generateUnifiedPlan, syncExistingPlans } from '@/lib/unified-plan-builder';
+import { rejectIfAiRateLimited } from '@/lib/rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -12,6 +14,9 @@ export async function POST(req: NextRequest) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const rateLimitResponse = await rejectIfAiRateLimited(session.user.id);
+    if (rateLimitResponse) return rateLimitResponse;
 
     const body = await req.json();
     const {
@@ -36,7 +41,7 @@ export async function POST(req: NextRequest) {
       ...result
     });
   } catch (error: any) {
-    console.error('[UNIFIED_PLAN_ERROR]', error);
+    logger.error('[UNIFIED_PLAN_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to generate unified plan' },
       { status: 500 }
@@ -62,7 +67,7 @@ export async function PUT(req: NextRequest) {
       ...result
     });
   } catch (error: any) {
-    console.error('[SYNC_PLANS_ERROR]', error);
+    logger.error('[SYNC_PLANS_ERROR]', error);
     return NextResponse.json({ error: error.message || 'Failed to sync plans' }, { status: 500 });
   }
 }

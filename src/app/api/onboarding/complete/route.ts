@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { assignCoach } from '@/lib/ai/persona-engine';
 import { calculateTDEE, calculateMacros } from '@/lib/utils/tdee';
@@ -142,7 +143,7 @@ export async function POST(req: NextRequest) {
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[ONBOARDING_COMPLETE_ERROR]', err);
+    logger.error('[ONBOARDING_COMPLETE_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

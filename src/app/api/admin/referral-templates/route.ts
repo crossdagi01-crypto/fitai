@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getReferralMessageTemplates,
@@ -25,7 +26,7 @@ export async function GET() {
     const templates = await getReferralMessageTemplates();
     return NextResponse.json(templates);
   } catch (err) {
-    console.error('[GET_REFERRAL_TEMPLATES_ERROR]', err);
+    logger.error('[GET_REFERRAL_TEMPLATES_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch templates' }, { status: 500 });
   }
 }
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
     const template = await createReferralMessageTemplate(session.user.id, parsed.data);
     return NextResponse.json(template);
   } catch (err) {
-    console.error('[POST_REFERRAL_TEMPLATE_ERROR]', err);
+    logger.error('[POST_REFERRAL_TEMPLATE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to create template' }, { status: 500 });
   }
 }

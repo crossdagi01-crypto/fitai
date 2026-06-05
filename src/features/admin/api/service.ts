@@ -228,8 +228,9 @@ export async function getUserDeepView(userId: string): Promise<AdminUserDeepView
     plan: user.plan,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
-    // Show hash prefix (bcrypt), never plaintext. Format: "bcrypt:$2b$10$..."
-    passwordHash: user.password ? `bcrypt:${user.password}` : null,
+    // Never return the actual password hash — even masked. Only expose metadata.
+    hasPassword: !!user.password,
+    passwordAlgorithm: user.password ? 'bcrypt' : null,
     profile: user.profile
       ? {
           age: user.profile.age,
@@ -708,6 +709,7 @@ export async function approvePartnerPayout(
       data: {
         partnerId,
         amount: totalAmount,
+        amountCents: Math.round(totalAmount * 100),
         month,
         status: 'PAID' as CommissionStatus,
         approvedByAdminId: adminUserId,
@@ -785,8 +787,8 @@ export async function getAuditLogs(
       (l): AdminAuditLogItem => ({
         id: l.id,
         adminUserId: l.adminUserId,
-        adminName: l.adminUser.name ?? 'Unknown',
-        adminEmail: l.adminUser.email,
+        adminName: l.adminUser?.name ?? 'Unknown',
+        adminEmail: l.adminUser?.email ?? 'Unknown',
         action: l.action,
         targetType: l.targetType,
         targetId: l.targetId,

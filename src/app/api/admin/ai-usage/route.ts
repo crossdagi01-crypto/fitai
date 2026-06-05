@@ -1,8 +1,9 @@
-/**
+﻿/**
  * GET  /api/admin/ai-usage  — aggregated cost + usage analytics
  * GET  /api/admin/ai-usage?series=true  — time-series data for charts
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAiUsageSummary, getAiUsageTimeSeries } from '@/features/admin/api/service';
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
     const summary = await getAiUsageSummary(filters);
     return NextResponse.json(summary);
   } catch (err) {
-    console.error('[ADMIN_AI_USAGE_ERROR]', err);
+    logger.error('[ADMIN_AI_USAGE_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch AI usage data' }, { status: 500 });
   }
 }

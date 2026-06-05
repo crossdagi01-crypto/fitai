@@ -5,7 +5,7 @@ import { CustomIcons } from '@/components/custom-icons';
 import { Progress } from '@/components/ui/progress';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { StepAccount } from './steps/step-account';
 import { StepActivity } from './steps/step-activity';
 import { StepDiet } from './steps/step-diet';
@@ -104,30 +104,118 @@ export default function OnboardingWizard() {
   const [submitting, setSubmitting] = useState(false);
   const [direction, setDirection] = useState(1);
   const [loadingStep, setLoadingStep] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  // Load saved state on mount (Save/Resume)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedData = localStorage.getItem('onboarding_data');
+      const savedStep = localStorage.getItem('onboarding_step');
+      if (savedData) {
+        try {
+          setData(JSON.parse(savedData));
+        } catch (e) {
+          console.error('Failed to parse onboarding data', e);
+        }
+      }
+      if (savedStep) {
+        const parsedStep = parseInt(savedStep, 10);
+        if (!isNaN(parsedStep) && parsedStep >= 0 && parsedStep < STEPS.length) {
+          setStep(parsedStep);
+        }
+      }
+    }
+  }, []);
 
   const CurrentStep = STEPS[step].component;
   const progress = ((step + 1) / STEPS.length) * 100;
   const isLastStep = step === STEPS.length - 1;
 
   const updateData = (partial: Partial<OnboardingData>) => {
-    setData((prev) => ({ ...prev, ...partial }));
+    setData((prev) => {
+      const next = { ...prev, ...partial };
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('onboarding_data', JSON.stringify(next));
+      }
+      return next;
+    });
+  };
+
+  const validateStep = (s: number): boolean => {
+    setError(null);
+    switch (s) {
+      case 0: // Account
+        if (!data.name.trim()) {
+          setError('First name is required.');
+          return false;
+        }
+        break;
+      case 1: // Metrics
+        if (!data.age || data.age < 12 || data.age > 100) {
+          setError('Please enter a valid age between 12 and 100.');
+          return false;
+        }
+        if (!data.heightCm || data.heightCm < 100 || data.heightCm > 250) {
+          setError('Please enter a valid height between 100 and 250 cm.');
+          return false;
+        }
+        if (!data.weightKg || data.weightKg < 30 || data.weightKg > 300) {
+          setError('Please enter a valid weight between 30 and 300 kg.');
+          return false;
+        }
+        break;
+      case 2: // Goal
+        if (!data.goal) {
+          setError('Please select a goal.');
+          return false;
+        }
+        break;
+      case 5: // Diet
+        if (!data.mealCount || data.mealCount < 1 || data.mealCount > 8) {
+          setError('Please select a valid meal count between 1 and 8.');
+          return false;
+        }
+        break;
+      case 6: // Schedule
+        if (
+          !data.trainingDaysPerWeek ||
+          data.trainingDaysPerWeek < 1 ||
+          data.trainingDaysPerWeek > 7
+        ) {
+          setError('Please select between 1 and 7 training days.');
+          return false;
+        }
+        break;
+    }
+    return true;
   };
 
   const handleNext = () => {
+    if (!validateStep(step)) return;
     if (step < STEPS.length - 1) {
       setDirection(1);
-      setStep((s) => s + 1);
+      const nextStep = step + 1;
+      setStep(nextStep);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('onboarding_step', String(nextStep));
+      }
     }
   };
 
   const handleBack = () => {
     if (step > 0) {
       setDirection(-1);
-      setStep((s) => s - 1);
+      const prevStep = step - 1;
+      setStep(prevStep);
+      setError(null);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('onboarding_step', String(prevStep));
+      }
     }
   };
 
   const handleComplete = async () => {
+    if (!validateStep(step)) return;
     setSubmitting(true);
     setLoadingStep(0);
 
@@ -154,85 +242,122 @@ export default function OnboardingWizard() {
       ]);
 
       clearInterval(interval);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('onboarding_data');
+        localStorage.removeItem('onboarding_step');
+      }
       router.push('/dashboard/overview');
-    } catch (error) {
+    } catch (err: any) {
       clearInterval(interval);
-      console.error('Onboarding error:', error);
+      console.error('Onboarding error:', err);
       setSubmitting(false);
       setLoadingStep(0);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'An error occurred during onboarding. Please try again.'
+      );
     }
   };
 
   // Premium loading overlay
   if (submitting) {
     return (
-      <div className='fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-background via-background/95 to-muted/40 backdrop-blur-sm'>
-        {/* Animated gradient orb */}
-        <div className='relative mb-8'>
-          <div className='h-28 w-28 rounded-full bg-gradient-to-br from-[#4F8EF7] to-[#7B5EA7] opacity-20 blur-2xl absolute inset-0 animate-pulse' />
-          <div className='relative h-28 w-28 flex items-center justify-center'>
-            {/* Outer spinning ring */}
-            <div className='absolute inset-0 rounded-full border-2 border-transparent border-t-[#4F8EF7] border-r-[#7B5EA7] animate-spin' />
-            {/* Inner slower ring */}
-            <div
-              className='absolute inset-3 rounded-full border border-transparent border-b-[#4F8EF7]/60 border-l-[#7B5EA7]/60'
-              style={{ animation: 'spin 2.5s linear infinite reverse' }}
+      <div className='fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#050508] overflow-hidden select-none'>
+        {/* Deep ambient glowing background blur */}
+        <div className='absolute h-[400px] w-[400px] rounded-full bg-gradient-to-br from-indigo-500/10 to-purple-500/10 blur-[100px] pointer-events-none' />
+        <div className='absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.04)_0%,transparent_60%)] pointer-events-none' />
+
+        {/* Minimalist circular progress graphic */}
+        <div className='relative mb-10 flex items-center justify-center'>
+          {/* Animated glow aura */}
+          <div className='absolute h-24 w-24 rounded-full bg-indigo-500/5 blur-xl animate-pulse' />
+
+          <svg className='w-24 h-24 transform -rotate-90' viewBox='0 0 100 100'>
+            {/* Background track line */}
+            <circle
+              cx='50'
+              cy='50'
+              r='40'
+              className='stroke-white/[0.03]'
+              strokeWidth='2'
+              fill='transparent'
             />
-            {/* Core icon */}
-            <div className='h-14 w-14 rounded-2xl bg-gradient-to-br from-[#4F8EF7] to-[#7B5EA7] flex items-center justify-center shadow-lg'>
-              <CustomIcons.Strength size={32} className='text-white' />
-            </div>
-          </div>
-        </div>
-
-        {/* Coach avatar */}
-        <div className='mb-4 flex items-center gap-2'>
-          <div className='h-8 w-8 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-sm text-white'>
-            <CustomIcons.Coach size={20} />
-          </div>
-          <div>
-            <p className='text-xs font-bold text-foreground'>Coach Sarah Mitchell</p>
-            <div className='flex gap-0.5 mt-0.5'>
-              <span
-                className='h-1.5 w-1.5 rounded-full bg-[#4F8EF7] animate-bounce'
-                style={{ animationDelay: '0ms' }}
-              />
-              <span
-                className='h-1.5 w-1.5 rounded-full bg-[#4F8EF7] animate-bounce'
-                style={{ animationDelay: '150ms' }}
-              />
-              <span
-                className='h-1.5 w-1.5 rounded-full bg-[#4F8EF7] animate-bounce'
-                style={{ animationDelay: '300ms' }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Cycling message */}
-        <div className='text-center max-w-xs px-4'>
-          <p className='text-base font-bold text-foreground mb-1'>
-            {LOADING_MESSAGES[loadingStep]}
-          </p>
-          <p className='text-xs text-muted-foreground'>
-            Personalizing your plan based on your profile...
-          </p>
-        </div>
-
-        {/* Progress dots */}
-        <div className='mt-8 flex gap-1.5'>
-          {LOADING_MESSAGES.map((_, i) => (
-            <div
-              key={i}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === loadingStep
-                  ? 'w-6 bg-gradient-to-r from-[#4F8EF7] to-[#7B5EA7]'
-                  : i < loadingStep
-                    ? 'w-1.5 bg-[#4F8EF7]/40'
-                    : 'w-1.5 bg-muted'
-              }`}
+            {/* Glowing active loading stroke */}
+            <motion.circle
+              cx='50'
+              cy='50'
+              r='40'
+              stroke='url(#loader-gradient)'
+              strokeWidth='2.5'
+              fill='transparent'
+              strokeDasharray='251.2'
+              initial={{ strokeDashoffset: 251.2 }}
+              animate={{
+                strokeDashoffset: [251.2, 50, 251.2],
+                rotate: [0, 360]
+              }}
+              transition={{
+                duration: 2.8,
+                ease: 'easeInOut',
+                repeat: Infinity
+              }}
+              style={{ transformOrigin: 'center' }}
+              className='drop-shadow-[0_0_8px_rgba(99,102,241,0.4)]'
             />
-          ))}
+            <defs>
+              <linearGradient id='loader-gradient' x1='0%' y1='0%' x2='100%' y2='100%'>
+                <stop offset='0%' stopColor='#6366f1' />
+                <stop offset='100%' stopColor='#a855f7' />
+              </linearGradient>
+            </defs>
+          </svg>
+
+          {/* Minimal pulsing center dot */}
+          <div className='absolute h-2 w-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 shadow-[0_0_12px_rgba(99,102,241,0.8)] animate-ping' />
+          <div className='absolute h-2 w-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 shadow-[0_0_8px_rgba(99,102,241,0.6)]' />
+        </div>
+
+        {/* Minimal Coach Tag */}
+        <div className='mb-6 flex items-center gap-2 px-3 py-1 rounded-full border border-white/[0.04] bg-white/[0.01] backdrop-blur-md shadow-sm'>
+          <span className='relative flex h-1.5 w-1.5'>
+            <span className='animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75'></span>
+            <span className='relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500'></span>
+          </span>
+          <span className='text-[10px] font-black text-indigo-400/90 uppercase tracking-[0.2em] font-sans'>
+            Coach Sarah Mitchell is active
+          </span>
+        </div>
+
+        {/* Smooth transitioning loader messages */}
+        <div className='text-center max-w-sm px-6 h-16 flex flex-col justify-center items-center'>
+          <AnimatePresence mode='wait'>
+            <motion.div
+              key={loadingStep}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+              className='space-y-1'
+            >
+              <h3 className='text-base font-medium tracking-tight text-white/90'>
+                {LOADING_MESSAGES[loadingStep]}
+              </h3>
+              <p className='text-xs text-white/40 tracking-normal'>
+                Personalizing your profile calculations...
+              </p>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Ultra-slim seamless linear loading bar */}
+        <div className='mt-10 w-48 h-[2px] bg-white/[0.04] rounded-full overflow-hidden relative'>
+          <motion.div
+            className='h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full'
+            initial={{ width: '0%' }}
+            animate={{ width: `${((loadingStep + 1) / LOADING_MESSAGES.length) * 100}%` }}
+            transition={{ duration: 0.5, ease: 'easeInOut' }}
+          />
         </div>
       </div>
     );
@@ -260,9 +385,22 @@ export default function OnboardingWizard() {
         {/* Step pills */}
         <div className='mt-3 flex justify-between'>
           {STEPS.map((s, i) => (
-            <div
+            <button
               key={s.id}
-              className={`flex h-2 w-2 rounded-full transition-colors ${
+              onClick={() => {
+                // Allow navigating back or forward only if validated
+                if (i < step) {
+                  setStep(i);
+                  setError(null);
+                } else if (i > step && validateStep(step)) {
+                  // Only allow jumping forward one step at a time with validation
+                  if (i === step + 1) {
+                    setStep(i);
+                    setError(null);
+                  }
+                }
+              }}
+              className={`flex h-2 w-2 rounded-full transition-colors cursor-pointer ${
                 i <= step ? 'bg-gradient-to-r from-[#4F8EF7] to-[#7B5EA7]' : 'bg-muted'
               }`}
             />
@@ -281,8 +419,15 @@ export default function OnboardingWizard() {
             exit={{ opacity: 0, x: direction * -40 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
           >
-            <div className='rounded-2xl border bg-card p-6 shadow-sm'>
+            <div className='rounded-2xl border bg-card p-6 shadow-sm relative'>
               <CurrentStep data={data} onUpdate={updateData} />
+
+              {/* Field validation error feedback */}
+              {error && (
+                <div className='mt-4 p-3 rounded-lg bg-destructive/10 text-destructive text-xs font-semibold flex items-center gap-2 animate-shake'>
+                  <span>⚠️</span> {error}
+                </div>
+              )}
             </div>
           </motion.div>
         </AnimatePresence>

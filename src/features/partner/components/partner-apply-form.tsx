@@ -172,6 +172,29 @@ export function PartnerApplyForm() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [direction, setDirection] = useState(1);
+  const [generatingInstant, setGeneratingInstant] = useState(false);
+
+  async function handleInstantGenerate() {
+    setGeneratingInstant(true);
+    try {
+      const res = await fetch('/api/partner/instant-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('Your invite code has been generated!');
+        router.refresh();
+        window.location.reload();
+      } else {
+        toast.error(data.error || 'Failed to generate invite code');
+      }
+    } catch {
+      toast.error('Network error. Please try again.');
+    } finally {
+      setGeneratingInstant(false);
+    }
+  }
 
   const [form, setForm] = useState<FormState>({
     fullName: '',
@@ -364,6 +387,33 @@ export function PartnerApplyForm() {
           Join Ethiopia's most advanced fitness affiliate program. Promote FitLife AI and earn real
           commissions paid directly to your mobile wallet.
         </p>
+      </div>
+
+      {/* Instant generation card */}
+      <div className='p-6 rounded-2xl bg-gradient-to-r from-[#4F8EF7]/15 to-[#7B5EA7]/15 border border-[#4F8EF7]/30 shadow-lg relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-4'>
+        <div className='space-y-1.5 text-center md:text-left'>
+          <h3 className='text-lg font-bold text-white flex items-center justify-center md:justify-start gap-2'>
+            <Zap size={18} className='text-[#4F8EF7]' /> Instant Setup
+          </h3>
+          <p className='text-xs text-zinc-400 max-w-md'>
+            Skip the application form and generate your custom referral code instantly at the{' '}
+            <strong>BRONZE</strong> tier (15% commission).
+          </p>
+        </div>
+        <Button
+          onClick={handleInstantGenerate}
+          disabled={generatingInstant}
+          className='w-full md:w-auto bg-gradient-to-r from-[#4F8EF7] to-[#7B5EA7] hover:opacity-95 text-white font-semibold rounded-xl h-10 px-5 shrink-0 transition-all shadow-md shadow-[#4F8EF7]/25'
+        >
+          {generatingInstant ? (
+            <>
+              <span className='h-3.5 w-3.5 mr-2 rounded-full border-2 border-white border-t-transparent animate-spin' />
+              Generating...
+            </>
+          ) : (
+            'Generate Code Instantly'
+          )}
+        </Button>
       </div>
 
       {/* Tier cards */}

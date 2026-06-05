@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -958,11 +960,12 @@ export function ExerciseContentManager() {
                   </div>
                 ) : previewExercise.gifUrl || previewExercise.imageUrl ? (
                   <div className='rounded-xl overflow-hidden border border-border bg-slate-950 aspect-video relative flex items-center justify-center max-h-[340px] shadow-inner'>
-                    <img
-                      src={previewExercise.gifUrl || previewExercise.imageUrl}
+                    <Image
+                      src={previewExercise.gifUrl || previewExercise.imageUrl || ''}
                       alt={previewExercise.name}
-                      className='w-full h-full object-contain'
-                      loading='lazy'
+                      fill
+                      unoptimized
+                      className='object-contain'
                     />
                   </div>
                 ) : (

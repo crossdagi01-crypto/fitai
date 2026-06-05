@@ -243,7 +243,7 @@ export function ProgressPageClient({
           </div>
           <div className='space-y-3 max-h-[360px] overflow-y-auto pr-1 scrollbar-thin'>
             {[...localLogs]
-              .reverse()
+              .toReversed()
               .slice(0, 10)
               .map((log) => (
                 <div

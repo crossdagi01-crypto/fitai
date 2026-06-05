@@ -76,8 +76,15 @@ export function StepActivity({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-2'>
-        <label className='text-sm font-medium'>Training experience</label>
-        <div className='grid grid-cols-3 gap-2'>
+        <label htmlFor='training-experience-group' className='text-sm font-medium'>
+          Training experience
+        </label>
+        <div
+          id='training-experience-group'
+          role='group'
+          aria-label='Training experience'
+          className='grid grid-cols-3 gap-2'
+        >
           {EXPERIENCE_LEVELS.map((exp) => (
             <button
               key={exp.id}
@@ -97,8 +104,11 @@ export function StepActivity({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-2'>
-        <label className='text-sm font-medium'>Injuries or limitations (optional)</label>
+        <label htmlFor='onboarding-injuries' className='text-sm font-medium'>
+          Injuries or limitations (optional)
+        </label>
         <textarea
+          id='onboarding-injuries'
           placeholder='e.g. Bad left knee, lower back pain...'
           value={data.injuries}
           onChange={(e) => onUpdate({ injuries: e.target.value })}

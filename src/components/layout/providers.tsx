@@ -7,15 +7,17 @@ import SentryUserTracker from './sentry-user-tracker';
 
 export default function Providers({
   activeThemeValue,
+  session,
   children
 }: {
   activeThemeValue: string;
+  session: any;
   children: React.ReactNode;
 }) {
   return (
     <>
       <ActiveThemeProvider initialTheme={activeThemeValue}>
-        <SessionProvider>
+        <SessionProvider session={session}>
           <SentryUserTracker />
           <QueryProvider>{children}</QueryProvider>
         </SessionProvider>

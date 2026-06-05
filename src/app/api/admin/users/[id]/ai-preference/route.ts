@@ -1,4 +1,4 @@
-/**
+﻿/**
  * POST /api/admin/users/[id]/ai-preference
  * Set per-user AI provider preference and fallback chain.
  *
@@ -6,6 +6,7 @@
  * Get current AI preference for a user.
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await setUserAiPreference(session.user.id, id, parsed.data);
     return NextResponse.json({ success: true });
   } catch (err) {
-    console.error('[ADMIN_AI_PREF_ERROR]', err);
+    logger.error('[ADMIN_AI_PREF_ERROR]', err);
     return NextResponse.json({ error: 'Failed to update preference' }, { status: 500 });
   }
 }

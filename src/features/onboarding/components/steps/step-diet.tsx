@@ -75,8 +75,15 @@ export function StepDiet({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-3'>
-        <label className='text-sm font-medium'>Dietary restrictions</label>
-        <div className='flex flex-wrap gap-2'>
+        <label htmlFor='dietary-restrictions-group' className='text-sm font-medium'>
+          Dietary restrictions
+        </label>
+        <div
+          id='dietary-restrictions-group'
+          role='group'
+          aria-label='Dietary restrictions'
+          className='flex flex-wrap gap-2'
+        >
           {RESTRICTIONS.map((r) => (
             <ToggleChip
               key={r}
@@ -89,8 +96,15 @@ export function StepDiet({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-3'>
-        <label className='text-sm font-medium'>Allergies</label>
-        <div className='flex flex-wrap gap-2'>
+        <label htmlFor='allergies-group' className='text-sm font-medium'>
+          Allergies
+        </label>
+        <div
+          id='allergies-group'
+          role='group'
+          aria-label='Allergies'
+          className='flex flex-wrap gap-2'
+        >
           {ALLERGIES.map((a) => (
             <ToggleChip
               key={a}
@@ -103,10 +117,15 @@ export function StepDiet({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-3'>
-        <label className='text-sm font-medium'>
+        <label htmlFor='cuisines-group' className='text-sm font-medium'>
           Preferred cuisines <span className='text-muted-foreground'>(pick any)</span>
         </label>
-        <div className='flex flex-wrap gap-2'>
+        <div
+          id='cuisines-group'
+          role='group'
+          aria-label='Preferred cuisines'
+          className='flex flex-wrap gap-2'
+        >
           {CUISINES.map((c) => (
             <ToggleChip
               key={c}
@@ -120,7 +139,9 @@ export function StepDiet({ data, onUpdate }: StepProps) {
 
       <div className='grid grid-cols-2 gap-4'>
         <div className='space-y-2'>
-          <label className='text-sm font-medium'>Meals per day</label>
+          <label htmlFor='meal-count-value' className='text-sm font-medium'>
+            Meals per day
+          </label>
           <div className='flex items-center gap-3'>
             <button
               type='button'
@@ -141,8 +162,11 @@ export function StepDiet({ data, onUpdate }: StepProps) {
         </div>
 
         <div className='space-y-2'>
-          <label className='text-sm font-medium'>Cook time preference</label>
+          <label htmlFor='cook-time-select' className='text-sm font-medium'>
+            Cook time preference
+          </label>
           <select
+            id='cook-time-select'
             value={data.cookTime}
             onChange={(e) => onUpdate({ cookTime: e.target.value })}
             className='border-input bg-background w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#4F8EF7]'

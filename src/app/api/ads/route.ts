@@ -1,7 +1,8 @@
-/**
+﻿/**
  * GET /api/ads — Fetch active targeted ads based on current user plan
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -35,7 +36,7 @@ export async function GET() {
 
     return NextResponse.json(campaigns);
   } catch (err) {
-    console.error('[GET_USER_ADS_ERROR]', err);
+    logger.error('[GET_USER_ADS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch targeted advertisements' }, { status: 500 });
   }
 }

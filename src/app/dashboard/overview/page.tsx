@@ -108,7 +108,7 @@ export default async function DashboardOverviewPage() {
           <h1 className='text-2xl font-bold'>
             Good {getGreeting()}, {user.name?.split(' ')[0] ?? 'there'}
           </h1>
-          <p className='text-muted-foreground text-sm mt-1'>
+          <div className='text-muted-foreground text-sm mt-1'>
             {new Date().toLocaleDateString('en-US', {
               weekday: 'long',
               month: 'long',
@@ -123,7 +123,7 @@ export default async function DashboardOverviewPage() {
             ) : (
               ''
             )}
-          </p>
+          </div>
         </div>
 
         {/* Targeted Ad Banner */}

@@ -48,11 +48,12 @@ export function StepSchedule({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-3'>
-        <label className='text-sm font-medium'>
+        <label htmlFor='training-days-slider' className='text-sm font-medium'>
           Training days per week:{' '}
           <span className='text-[#4F8EF7] font-bold'>{data.trainingDaysPerWeek} days</span>
         </label>
         <input
+          id='training-days-slider'
           type='range'
           min={1}
           max={7}
@@ -69,8 +70,15 @@ export function StepSchedule({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-2'>
-        <label className='text-sm font-medium'>Preferred workout time</label>
-        <div className='grid grid-cols-3 gap-2'>
+        <label htmlFor='workout-time-group' className='text-sm font-medium'>
+          Preferred workout time
+        </label>
+        <div
+          id='workout-time-group'
+          role='group'
+          aria-label='Preferred workout time'
+          className='grid grid-cols-3 gap-2'
+        >
           {WORKOUT_TIMES.map((t) => (
             <button
               key={t.id}
@@ -93,8 +101,15 @@ export function StepSchedule({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-2'>
-        <label className='text-sm font-medium'>Workout location</label>
-        <div className='grid grid-cols-4 gap-2'>
+        <label htmlFor='workout-location-group' className='text-sm font-medium'>
+          Workout location
+        </label>
+        <div
+          id='workout-location-group'
+          role='group'
+          aria-label='Workout location'
+          className='grid grid-cols-4 gap-2'
+        >
           {LOCATIONS.map((loc) => (
             <button
               key={loc.id}
@@ -116,8 +131,15 @@ export function StepSchedule({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-3'>
-        <label className='text-sm font-medium'>Available equipment</label>
-        <div className='flex flex-wrap gap-2'>
+        <label htmlFor='equipment-group' className='text-sm font-medium'>
+          Available equipment
+        </label>
+        <div
+          id='equipment-group'
+          role='group'
+          aria-label='Available equipment'
+          className='flex flex-wrap gap-2'
+        >
           {EQUIPMENT.map((eq) => (
             <button
               key={eq}

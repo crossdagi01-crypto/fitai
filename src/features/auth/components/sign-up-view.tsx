@@ -179,7 +179,7 @@ export default function SignUpViewPage() {
           </div>
 
           {/* Inline PWA Install Callout */}
-          {!isStandalone && (
+          {!isStandalone && deferredPrompt && (
             <button
               type='button'
               onClick={handlePWAInstall}
@@ -234,13 +234,70 @@ export default function SignUpViewPage() {
             Continue with Google
           </Button>
 
+          <div className='flex w-full items-center gap-3'>
+            <div className='bg-border h-px flex-1' />
+            <span className='text-muted-foreground text-xs uppercase'>or</span>
+            <div className='bg-border h-px flex-1' />
+          </div>
+
+          <form onSubmit={handleSignUp} className='w-full space-y-4'>
+            <div className='space-y-1'>
+              <Label htmlFor='name'>Full name</Label>
+              <Input
+                id='name'
+                type='text'
+                placeholder='Alex Johnson'
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+            <div className='space-y-1'>
+              <Label htmlFor='email'>Email address</Label>
+              <Input
+                id='email'
+                type='email'
+                placeholder='alex@example.com'
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div className='space-y-1'>
+              <Label htmlFor='password'>Password</Label>
+              <Input
+                id='password'
+                type='password'
+                placeholder='Min 8 characters'
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            {error && (
+              <p className='text-destructive rounded-lg bg-red-50 px-3 py-2 text-sm dark:bg-red-950/20'>
+                {error}
+              </p>
+            )}
+
+            <Button
+              type='submit'
+              className='w-full bg-gradient-to-r from-[#7B5EA7] to-[#4F8EF7] text-white'
+              disabled={loading}
+            >
+              {loading ? 'Creating account...' : 'Create free account →'}
+            </Button>
+          </form>
+
           <p className='text-muted-foreground text-center text-sm'>
             Already have an account?{' '}
             <Link
               href='/auth/sign-in'
               className='text-primary font-medium underline-offset-4 hover:underline'
             >
-              Sign in with Google
+              Sign in
             </Link>
           </p>
 

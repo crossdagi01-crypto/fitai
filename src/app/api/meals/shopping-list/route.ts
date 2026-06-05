@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { generateShoppingListWithPrices } from '@/lib/advanced-meal-planner';
 
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     const shoppingList = await generateShoppingListWithPrices(mealPlanId, location);
     return NextResponse.json({ success: true, ...shoppingList });
   } catch (err: any) {
-    console.error('[SHOPPING_LIST_ERROR]', err);
+    logger.error('[SHOPPING_LIST_ERROR]', err);
     return NextResponse.json({ error: 'Failed to generate shopping list' }, { status: 500 });
   }
 }

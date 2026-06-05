@@ -2,10 +2,11 @@
 // The config you add here will be used when the server handles a request.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import * as Sentry from "@sentry/nextjs";
+import * as Sentry from '@sentry/nextjs';
+import { replayIntegration } from '@sentry/nextjs';
 
 Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN || "https://a1b2c3d4e5f6g7h8i9j0@o0.ingest.sentry.io/0",
+  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN || 'https://a1b2c3d4e5f6g7h8i9j0@o0.ingest.sentry.io/0',
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: 1,
@@ -21,9 +22,9 @@ Sentry.init({
 
   // You can define a custom integration if needed
   integrations: [
-    Sentry.replayIntegration({
+    replayIntegration({
       maskAllText: true,
-      blockAllMedia: true,
-    }),
-  ],
+      blockAllMedia: true
+    })
+  ]
 });

@@ -8,6 +8,7 @@
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserDeepView, logAdminAudit } from '@/features/admin/api/service';
+import { logger } from '@/lib/logger';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -40,14 +41,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       });
     }
 
-    // Strip password hash unless sensitive view is explicitly requested
-    const response = sensitiveView
-      ? user
-      : { ...user, passwordHash: user.passwordHash ? 'bcrypt:[hidden]' : null };
-
-    return NextResponse.json(response);
+    return NextResponse.json(user);
   } catch (err) {
-    console.error('[ADMIN_USER_DETAIL_ERROR]', err);
+    logger.error('[ADMIN_USER_DETAIL_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch user' }, { status: 500 });
   }
 }

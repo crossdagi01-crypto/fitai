@@ -94,10 +94,18 @@ export function MarketingCopyGenerator() {
         <div className='grid gap-4 sm:grid-cols-2'>
           {/* Select Platform */}
           <div className='space-y-1.5'>
-            <label className='text-xs font-bold text-muted-foreground uppercase tracking-wider'>
+            <label
+              htmlFor='platform-group'
+              className='text-xs font-bold text-muted-foreground uppercase tracking-wider'
+            >
               Target Channel
             </label>
-            <div className='grid grid-cols-2 gap-2'>
+            <div
+              id='platform-group'
+              role='group'
+              aria-label='Target channel'
+              className='grid grid-cols-2 gap-2'
+            >
               {platforms.map((p) => {
                 const PlatformIcon = p.icon;
                 return (
@@ -120,10 +128,18 @@ export function MarketingCopyGenerator() {
 
           {/* Select Tone */}
           <div className='space-y-1.5'>
-            <label className='text-xs font-bold text-muted-foreground uppercase tracking-wider'>
+            <label
+              htmlFor='tone-group'
+              className='text-xs font-bold text-muted-foreground uppercase tracking-wider'
+            >
               Copy Tone
             </label>
-            <div className='grid grid-cols-2 gap-2'>
+            <div
+              id='tone-group'
+              role='group'
+              aria-label='Copy tone'
+              className='grid grid-cols-2 gap-2'
+            >
               {tones.map((t) => (
                 <button
                   key={t.id}
@@ -143,10 +159,18 @@ export function MarketingCopyGenerator() {
 
         {/* Niche/Topic selection */}
         <div className='space-y-2'>
-          <label className='text-xs font-bold text-muted-foreground uppercase tracking-wider'>
+          <label
+            htmlFor='topic-group'
+            className='text-xs font-bold text-muted-foreground uppercase tracking-wider'
+          >
             Campaign Niche / Focus Topic
           </label>
-          <div className='flex flex-wrap gap-2'>
+          <div
+            id='topic-group'
+            role='group'
+            aria-label='Campaign niche'
+            className='flex flex-wrap gap-2'
+          >
             {topics.map((t) => (
               <button
                 key={t.id}

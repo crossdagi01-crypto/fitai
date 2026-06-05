@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -83,10 +84,12 @@ const ExerciseMediaContainer = ({
           </div>
         </div>
       ) : (
-        <img
+        <Image
           src={mediaSrc}
           alt={alt}
-          className='w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]'
+          fill
+          unoptimized
+          className='object-cover transition-transform duration-500 group-hover:scale-[1.03]'
           onLoad={() => setLoading(false)}
           onError={() => {
             setLoading(false);

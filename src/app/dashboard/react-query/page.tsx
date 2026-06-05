@@ -1,4 +1,5 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
+﻿import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
+import { requireDevEnv } from '@/lib/demo-gate';
 import { getQueryClient } from '@/lib/query-client';
 import { pokemonOptions } from '@/features/react-query-demo/api/queries';
 import { PokemonInfo } from '@/features/react-query-demo/components/pokemon-info';
@@ -12,6 +13,7 @@ export const metadata = {
 };
 
 export default function ReactQueryPage() {
+  requireDevEnv();
   const queryClient = getQueryClient();
 
   // Prefetch on the server — data is ready before client JS loads

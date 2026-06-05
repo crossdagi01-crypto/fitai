@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { scanBarcodeAndGetNutrition } from '@/lib/advanced-meal-planner';
 
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
     if (err.message === 'Product not found in any database') {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
-    console.error('[BARCODE_SCAN_ERROR]', err);
+    logger.error('[BARCODE_SCAN_ERROR]', err);
     return NextResponse.json({ error: 'Failed to scan barcode' }, { status: 500 });
   }
 }

@@ -1,7 +1,8 @@
-/**
+﻿/**
  * POST /api/ads/[id] — Track a view or click event on an advertisement campaign
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { trackAdView, trackAdClick } from '@/features/admin/api/service';
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: true, clicks: updated.clicks });
     }
   } catch (err) {
-    console.error('[TRACK_AD_EVENT_ERROR]', err);
+    logger.error('[TRACK_AD_EVENT_ERROR]', err);
     return NextResponse.json({ error: 'Failed to record tracking event' }, { status: 500 });
   }
 }

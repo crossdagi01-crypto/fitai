@@ -11,21 +11,13 @@ export function BottomNav() {
   const pathname = usePathname();
   const { data: session } = useSession();
 
-  const isPartner = session?.user?.role === 'PARTNER';
-
-  const navItems = isPartner
-    ? [
-        { href: '/dashboard/partner', label: 'Hub', icon: Home },
-        { href: '/dashboard/wallet', label: 'Wallet', icon: Wallet },
-        { href: '/dashboard/profile', label: 'Profile', icon: User }
-      ]
-    : [
-        { href: '/dashboard/overview', label: 'Home', icon: Home },
-        { href: '/dashboard/meals', label: 'Meals', icon: Utensils },
-        { href: '/dashboard/training', label: 'Training', icon: Dumbbell },
-        { href: '/dashboard/progress', label: 'Progress', icon: TrendingUp },
-        { href: '/dashboard/profile', label: 'Profile', icon: User }
-      ];
+  const navItems = [
+    { href: '/dashboard/overview', label: 'Home', icon: Home },
+    { href: '/dashboard/meals', label: 'Meals', icon: Utensils },
+    { href: '/dashboard/training', label: 'Training', icon: Dumbbell },
+    { href: '/dashboard/progress', label: 'Progress', icon: TrendingUp },
+    { href: '/dashboard/profile', label: 'Profile', icon: User }
+  ];
 
   return (
     <nav className='fixed bottom-0 left-0 right-0 z-50 md:hidden' aria-label='Mobile navigation'>

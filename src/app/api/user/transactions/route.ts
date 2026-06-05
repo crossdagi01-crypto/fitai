@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ transactions });
   } catch (err) {
-    console.error('[GET_USER_TRANSACTIONS_ERROR]', err);
+    logger.error('[GET_USER_TRANSACTIONS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to retrieve transactions' }, { status: 500 });
   }
 }

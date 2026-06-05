@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import PageContainer from '@/components/layout/page-container';
 import type { Metadata } from 'next';
 import { AdminUserDeepDive } from '@/features/admin/components/admin-user-deep-dive';
@@ -22,12 +23,12 @@ export default async function AdminUserDetailPage({
   return (
     <PageContainer>
       <div className='mb-4'>
-        <a
+        <Link
           href='/dashboard/admin/clients'
           className='text-sm text-muted-foreground hover:text-foreground'
         >
           ← Back to Clients
-        </a>
+        </Link>
       </div>
       <AdminUserDeepDive userId={userId} />
     </PageContainer>

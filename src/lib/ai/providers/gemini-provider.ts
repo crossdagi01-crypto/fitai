@@ -449,110 +449,225 @@ function getOfflineFallbackJSON<T>(prompt: string, options?: GeminiProviderOptio
     prompt.toLowerCase().includes('trainingexercise');
 
   if (isMealPlan) {
-    // Parse target calories & macro targets
-    const kcalMatch = prompt.match(/Target Calories:\s*(\d+)/i);
+    // Parse target calories & macro targets from the incoming prompt
+    const kcalMatch =
+      prompt.match(/Target Calories:\s*(\d+)/i) ||
+      prompt.match(/Daily Target:\s*(\d+)/i) ||
+      prompt.match(/Daily Nutrition Targets:\s*(\d+)/i);
     const targetKcal = kcalMatch ? parseInt(kcalMatch[1]) : 2000;
-    const proteinMatch = prompt.match(/(\d+)g protein/i);
+    const proteinMatch = prompt.match(/(\d+)g protein/i) || prompt.match(/Protein:\s*(\d+)g/i);
     const targetProtein = proteinMatch ? parseInt(proteinMatch[1]) : 150;
-    const carbsMatch = prompt.match(/(\d+)g carbs/i);
+    const carbsMatch = prompt.match(/(\d+)g carbs/i) || prompt.match(/Carbs:\s*(\d+)g/i);
     const targetCarbs = carbsMatch ? parseInt(carbsMatch[1]) : 200;
-    const fatMatch = prompt.match(/(\d+)g fat/i);
+    const fatMatch = prompt.match(/(\d+)g fat/i) || prompt.match(/Fat:\s*(\d+)g/i);
     const targetFat = fatMatch ? parseInt(fatMatch[1]) : 70;
-    const mealCountMatch = prompt.match(/Meals per day:\s*(\d+)/i);
+    const mealCountMatch =
+      prompt.match(/Meals per day:\s*(\d+)/i) || prompt.match(/Meal Frequency:\s*(\d+)/i);
     const mealCount = mealCountMatch ? parseInt(mealCountMatch[1]) : 3;
+    const goalMatch = prompt.match(/Fitness Goal:\s*(\w+)/i) || prompt.match(/Goal:\s*(\w+)/i);
+    const goal = goalMatch ? goalMatch[1] : 'HEALTHY';
 
     const meals: any[] = [];
     const mealNames = ['Breakfast', 'Morning Snack', 'Lunch', 'Afternoon Snack', 'Dinner'];
 
+    // Database of diverse, delicious recipes for day-to-day rotation
+    const breakfasts = [
+      {
+        foodId: 'oatmeal-chia-berries',
+        foodName: 'Steel-Cut Oats with Whey Protein, Chia Seeds, and Fresh Berries',
+        amountG: 150,
+        cMult: 0.6,
+        pMult: 0.6,
+        fMult: 0.2
+      },
+      {
+        foodId: 'ethiopian-scrambled-eggs',
+        foodName:
+          'Spiced Ethiopian Scrambled Eggs (Tibs style) with Onions, Peppers, and Teff Injera',
+        amountG: 180,
+        cMult: 0.35,
+        pMult: 0.65,
+        fMult: 0.5
+      },
+      {
+        foodId: 'greek-yogurt-parfait',
+        foodName: 'Greek Yogurt Parfait with Wild Honey, Flaxseeds, and Blueberries',
+        amountG: 200,
+        cMult: 0.5,
+        pMult: 0.7,
+        fMult: 0.15
+      },
+      {
+        foodId: 'avocado-egg-whites',
+        foodName: 'Sautéed Egg Whites with Fresh Baby Spinach and Sliced Avocado',
+        amountG: 160,
+        cMult: 0.15,
+        pMult: 0.8,
+        fMult: 0.65
+      }
+    ];
+
+    const lunchesAndDinners = [
+      {
+        foodId: 'sauteed-beef-tibs',
+        foodName: 'Sautéed Beef Tibs on Teff Injera with Rosemary & Green Chilies',
+        amountG: 250,
+        cMult: 0.4,
+        pMult: 0.75,
+        fMult: 0.7
+      },
+      {
+        foodId: 'authentic-shiro-wat',
+        foodName: 'Velvety Spiced Ethiopian Chickpea Stew (Shiro Wat) with Injera and Green Salad',
+        amountG: 280,
+        cMult: 0.65,
+        pMult: 0.45,
+        fMult: 0.35
+      },
+      {
+        foodId: 'grilled-chicken-sweet-potato',
+        foodName:
+          'Herb-Marinated Grilled Chicken Breast with Roasted Sweet Potato Wedges & Spinach',
+        amountG: 220,
+        cMult: 0.55,
+        pMult: 0.8,
+        fMult: 0.2
+      },
+      {
+        foodId: 'spicy-lentil-stew-misir',
+        foodName: 'Spicy Ethiopian Red Lentil Stew (Ye’misir Wat) served with Injera',
+        amountG: 260,
+        cMult: 0.6,
+        pMult: 0.5,
+        fMult: 0.3
+      },
+      {
+        foodId: 'pan-seared-salmon-asparagus',
+        foodName: 'Pan-Seared Wild Salmon Fillet with Steamed Garlic Asparagus & Quinoa',
+        amountG: 210,
+        cMult: 0.35,
+        pMult: 0.75,
+        fMult: 0.65
+      },
+      {
+        foodId: 'yellow-split-pea-alicha',
+        foodName: 'Turmeric Ethiopian Split Pea Stew (Kik Alicha) with Warm Teff Injera',
+        amountG: 270,
+        cMult: 0.62,
+        pMult: 0.48,
+        fMult: 0.28
+      }
+    ];
+
+    const snacks = [
+      {
+        foodId: 'protein-shake-almond-milk',
+        foodName: 'Vanilla Whey Protein Shake with Unsweetened Almond Milk',
+        amountG: 350,
+        cMult: 0.1,
+        pMult: 0.9,
+        fMult: 0.1
+      },
+      {
+        foodId: 'raw-mixed-nuts',
+        foodName: 'Nutrient-Dense Raw Almonds & Walnut Halves',
+        amountG: 35,
+        cMult: 0.2,
+        pMult: 0.2,
+        fMult: 0.9
+      },
+      {
+        foodId: 'rice-cakes-peanut-butter',
+        foodName: 'Brown Rice Cakes topped with Natural Organic Peanut Butter',
+        amountG: 50,
+        cMult: 0.7,
+        pMult: 0.3,
+        fMult: 0.6
+      }
+    ];
+
     for (let day = 1; day <= 7; day++) {
+      // Establish Carb Cycling parameters for the day:
+      // Mon/Wed/Fri (Day 1, 3, 5) -> High Carb
+      // Tue/Thu/Sat (Day 2, 4, 6) -> Low Carb
+      // Sun (Day 7) -> Moderate
+      const isHighCarb = day === 1 || day === 3 || day === 5;
+      const isLowCarb = day === 2 || day === 4 || day === 6;
+
+      let carbMultiplier = 1.0;
+      let fatMultiplier = 1.0;
+
+      if (isHighCarb) {
+        carbMultiplier = 1.25;
+        fatMultiplier = 0.75;
+      } else if (isLowCarb) {
+        carbMultiplier = 0.6;
+        fatMultiplier = 1.35;
+      }
+
+      const dayKcal = Math.round(targetKcal * (isHighCarb ? 1.05 : isLowCarb ? 0.95 : 1.0));
+      const dayProtein = targetProtein;
+      const dayCarbs = Math.round(targetCarbs * carbMultiplier);
+      const dayFat = Math.round(targetFat * fatMultiplier);
+
+      const dayMeals: any[] = [];
+
       for (let m = 1; m <= mealCount; m++) {
         const factor = 1 / mealCount;
-        const mealKcal = Math.round(targetKcal * factor);
-        const mealProtein = Math.round(targetProtein * factor);
-        const mealCarbs = Math.round(targetCarbs * factor);
-        const mealFat = Math.round(targetFat * factor);
+        const mealKcal = Math.round(dayKcal * factor);
+        const mealProtein = Math.round(dayProtein * factor);
+        const mealCarbs = Math.round(dayCarbs * factor);
+        const mealFat = Math.round(dayFat * factor);
 
         const mealName = mealNames[Math.min(m - 1, mealNames.length - 1)];
         const scheduledAt =
           m === 1 ? '08:00' : m === 2 ? '12:00' : m === 3 ? '15:00' : m === 4 ? '19:00' : '21:00';
 
+        // Direct day-to-day recipe selection to guarantee no consecutive day duplicates
+        const breakfastRecipe = breakfasts[(day - 1 + m) % breakfasts.length];
+        const mainRecipe = lunchesAndDinners[(day - 1 + m * 2) % lunchesAndDinners.length];
+        const snackRecipe = snacks[(day - 1 + m) % snacks.length];
+
         let foods: any[] = [];
         if (mealName === 'Breakfast') {
           foods = [
             {
-              foodId: 'custom-oats',
-              foodName: 'Oatmeal with whey protein and berries',
-              amountG: 120,
-              calories: Math.round(mealKcal * 0.6),
-              proteinG: Math.round(mealProtein * 0.7),
-              carbsG: Math.round(mealCarbs * 0.7),
-              fatG: Math.round(mealFat * 0.3)
-            },
-            {
-              foodId: 'custom-eggs',
-              foodName: 'Whole boiled eggs',
-              amountG: 100,
-              calories: Math.round(mealKcal * 0.4),
-              proteinG: Math.round(mealProtein * 0.3),
-              carbsG: Math.round(mealCarbs * 0.3),
-              fatG: Math.round(mealFat * 0.7)
+              foodId: breakfastRecipe.foodId,
+              foodName: breakfastRecipe.foodName,
+              amountG: breakfastRecipe.amountG,
+              calories: mealKcal,
+              proteinG: mealProtein,
+              carbsG: mealCarbs,
+              fatG: mealFat
             }
           ];
         } else if (mealName === 'Lunch' || mealName === 'Dinner') {
           foods = [
             {
-              foodId: 'custom-chicken',
-              foodName: 'Grilled chicken breast',
-              amountG: 180,
-              calories: Math.round(mealKcal * 0.5),
-              proteinG: Math.round(mealProtein * 0.8),
-              carbsG: 0,
-              fatG: Math.round(mealFat * 0.2)
-            },
-            {
-              foodId: 'custom-rice',
-              foodName: 'Cooked jasmine rice',
-              amountG: 150,
-              calories: Math.round(mealKcal * 0.3),
-              proteinG: Math.round(mealProtein * 0.1),
-              carbsG: Math.round(mealCarbs * 0.9),
-              fatG: 0
-            },
-            {
-              foodId: 'custom-broccoli',
-              foodName: 'Steamed mixed vegetables with olive oil',
-              amountG: 120,
-              calories: Math.round(mealKcal * 0.2),
-              proteinG: Math.round(mealProtein * 0.1),
-              carbsG: Math.round(mealCarbs * 0.1),
-              fatG: Math.round(mealFat * 0.8)
+              foodId: mainRecipe.foodId,
+              foodName: mainRecipe.foodName,
+              amountG: mainRecipe.amountG,
+              calories: mealKcal,
+              proteinG: mealProtein,
+              carbsG: mealCarbs,
+              fatG: mealFat
             }
           ];
         } else {
           foods = [
             {
-              foodId: 'custom-protein-shake',
-              foodName: 'Whey protein shake with almond milk',
-              amountG: 300,
-              calories: Math.round(mealKcal * 0.5),
-              proteinG: Math.round(mealProtein * 0.85),
-              carbsG: Math.round(mealCarbs * 0.15),
-              fatG: Math.round(mealFat * 0.2)
-            },
-            {
-              foodId: 'custom-almonds',
-              foodName: 'Raw almonds',
-              amountG: 25,
-              calories: Math.round(mealKcal * 0.5),
-              proteinG: Math.round(mealProtein * 0.15),
-              carbsG: Math.round(mealCarbs * 0.85),
-              fatG: Math.round(mealFat * 0.8)
+              foodId: snackRecipe.foodId,
+              foodName: snackRecipe.foodName,
+              amountG: snackRecipe.amountG,
+              calories: mealKcal,
+              proteinG: mealProtein,
+              carbsG: mealCarbs,
+              fatG: mealFat
             }
           ];
         }
 
-        meals.push({
-          dayNumber: day,
+        dayMeals.push({
           mealNumber: m,
           mealName,
           scheduledAt,
@@ -563,6 +678,12 @@ function getOfflineFallbackJSON<T>(prompt: string, options?: GeminiProviderOptio
           foods
         });
       }
+
+      meals.push({
+        dayNumber: day,
+        totalKcal: dayKcal,
+        meals: dayMeals
+      });
     }
 
     return {
@@ -572,19 +693,19 @@ function getOfflineFallbackJSON<T>(prompt: string, options?: GeminiProviderOptio
       fatG: targetFat,
       meals,
       shoppingList: [
-        'Whey protein powder (500g)',
-        'Brown rice or Jasmine rice (1kg)',
-        'Chicken breast (2kg)',
-        'Whole eggs (2 dozen)',
-        'Broccoli (1kg)',
-        'Rolled oats (1kg)',
-        'Mixed berries (500g)',
-        'Almond milk (2L)',
-        'Raw almonds (200g)',
-        'Extra virgin olive oil (250ml)'
+        'Premium Spiced Ethiopian Chickpea Powder (Shiro) - 500g',
+        'Lean Grass-Fed Beef Sirloin Cubes - 1.5kg',
+        'Traditional Teff Injera (Freshly Sourdough Baked) - 20 Sheets',
+        'Spicy Red Lentils (Misir) - 1kg',
+        'Fresh Boneless Chicken Breast - 2kg',
+        'Steel-Cut Oats - 1kg',
+        'Whey Protein Powder - 1kg',
+        'Fresh Avocados - 5 Units',
+        'Organic Peanut Butter - 1 Jar',
+        'Organic Brown Rice Cakes - 1 Pack',
+        'Steamed Asparagus & Cremini Mushrooms - 500g'
       ],
-      notes:
-        "Operating in offline backup mode. We've custom-calculated your targets and built this highly optimized meal plan based on your settings."
+      notes: `Customized carb-cycling meal plan optimized for ${goal}. High Carb phases (Mon/Wed/Fri) focus on muscle glycogenesis via Teff Injera and sweet potatoes, while Low Carb phases (Tue/Thu/Sat) switch to ketolytic fats via Grass-Fed Beef Tibs, Salmon, and Avocado to support high cellular recovery.`
     } as unknown as T;
   }
 

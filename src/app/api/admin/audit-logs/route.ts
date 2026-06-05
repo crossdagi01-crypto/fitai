@@ -1,7 +1,8 @@
-/**
+﻿/**
  * GET /api/admin/audit-logs  — paginated audit trail
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuditLogs } from '@/features/admin/api/service';
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     const result = await getAuditLogs({ page, pageSize }, filters);
     return NextResponse.json(result);
   } catch (err) {
-    console.error('[ADMIN_AUDIT_LOGS_ERROR]', err);
+    logger.error('[ADMIN_AUDIT_LOGS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch audit logs' }, { status: 500 });
   }
 }

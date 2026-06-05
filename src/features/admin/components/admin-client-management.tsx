@@ -54,7 +54,7 @@ export function AdminClientManagement({ clients }: { clients: Client[] }) {
       const matchPlan = planFilter === 'ALL' || c.plan === planFilter;
       return matchSearch && matchGoal && matchPlan;
     })
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       if (sortBy === 'totalWorkouts') return b.totalWorkouts - a.totalWorkouts;
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();

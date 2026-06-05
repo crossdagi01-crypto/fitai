@@ -211,6 +211,7 @@ function buildTaskLayer(ctx: ClientContext, taskType: AiTaskType): string {
 Your job is to generate a complete, nutritionally optimised 7-day meal plan.
 
 Requirements:
+- Generate EXACTLY ${ctx.mealCount} meals for every single day (e.g. if meals count is 3, you must output exactly 3 meal objects: Breakfast, Lunch, Dinner). Do NOT combine or skip any meals.
 - Hit macro targets within ±5% tolerance per day
 - ${cuisineNote}
 - Vary meals — never repeat the same main dish on consecutive days

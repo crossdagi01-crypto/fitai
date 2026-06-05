@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { NextRequest, NextResponse } from 'next/server';
 
 function getAmharicQuery(query: string): string {
@@ -100,7 +101,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, videoId, searchedQuery: searchQuery + suffix });
   } catch (error: any) {
-    console.error('[YOUTUBE_MEAL_SEARCH_ERROR]', error);
+    logger.error('[YOUTUBE_MEAL_SEARCH_ERROR]', error);
     return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
   }
 }

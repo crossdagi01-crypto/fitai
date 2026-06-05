@@ -1,9 +1,10 @@
-/**
+﻿/**
  * Partner Payout API Routes
  * POST /api/partner/payout  — request payout
  * GET  /api/partner/payout  — get payout history
  */
 
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { createChapaTransfer, getTransferHistory } from '@/lib/chapa/client';
 import { prisma } from '@/lib/prisma';
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
 
     return Response.json({ status: 'success', message: 'Payout request submitted', transfer });
   } catch (error) {
-    console.error('[API] Partner payout error:', error);
+    logger.error('[API] Partner payout error:', error);
     return Response.json({ error: 'Payout request failed' }, { status: 500 });
   }
 }
@@ -66,7 +67,7 @@ export async function GET(_request: Request) {
 
     return Response.json({ status: 'success', transfers: history, total: history.length });
   } catch (error) {
-    console.error('[API] Get payout history error:', error);
+    logger.error('[API] Get payout history error:', error);
     return Response.json({ error: 'Failed to fetch payout history' }, { status: 500 });
   }
 }

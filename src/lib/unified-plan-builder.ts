@@ -150,7 +150,7 @@ async function generateAndSaveTrainingProgram(
         daysPerWeek: profile.trainingDaysPerWeek ?? 3,
         startDate,
         endDate,
-        status: 'active',
+        status: 'pending_review',
         generalNotes: `${periodizationType || 'standard'} periodization - ${generated.generalNotes}`,
         aiModel: `${generated.provider}:${generated.model}`
       }

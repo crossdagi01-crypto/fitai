@@ -1,4 +1,5 @@
-import { auth } from '@/lib/auth';
+﻿import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import {
   analyzeIntegratedFeedback,
   getAdaptationHistory
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
       recommendations
     });
   } catch (error: any) {
-    console.error('[ADAPT_PLANS_ERROR]', error);
+    logger.error('[ADAPT_PLANS_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to analyze feedback' },
       { status: 500 }
@@ -99,7 +100,7 @@ export async function GET(req: NextRequest) {
       ...history
     });
   } catch (error: any) {
-    console.error('[ADAPTATION_HISTORY_ERROR]', error);
+    logger.error('[ADAPTATION_HISTORY_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to get adaptation history' },
       { status: 500 }

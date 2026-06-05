@@ -597,9 +597,11 @@ export function AdminUserDeepDive({ userId }: AdminUserDeepDiveProps) {
               ) : (
                 <div className='space-y-3 text-sm'>
                   <div>
-                    <Label className='text-xs text-muted-foreground'>Password Hash (bcrypt)</Label>
+                    <Label className='text-xs text-muted-foreground'>Password Status</Label>
                     <code className='block mt-1 p-2 bg-muted rounded text-xs break-all'>
-                      {user.passwordHash ?? 'null (OAuth only — no password set)'}
+                      {user.hasPassword
+                        ? `${user.passwordAlgorithm ?? 'bcrypt'} (active)`
+                        : 'null (OAuth only — no password set)'}
                     </code>
                   </div>
                   <div>

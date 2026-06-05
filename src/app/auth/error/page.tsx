@@ -1,7 +1,12 @@
-import { Suspense } from 'react';
+import { Suspense, use } from 'react';
 import Link from 'next/link';
 
-function ErrorContent({ searchParams }: { searchParams: { error?: string } }) {
+function ErrorContent({
+  searchParamsPromise
+}: {
+  searchParamsPromise: Promise<{ error?: string }>;
+}) {
+  const searchParams = use(searchParamsPromise);
   const error = searchParams.error;
   let errorMessage = 'An unknown error occurred.';
 
@@ -31,7 +36,9 @@ function ErrorContent({ searchParams }: { searchParams: { error?: string } }) {
   );
 }
 
-export default function AuthErrorPage({ searchParams }: { searchParams: { error?: string } }) {
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+export default function AuthErrorPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense
       fallback={
@@ -40,7 +47,7 @@ export default function AuthErrorPage({ searchParams }: { searchParams: { error?
         </div>
       }
     >
-      <ErrorContent searchParams={searchParams} />
+      <ErrorContent searchParamsPromise={searchParams as any} />
     </Suspense>
   );
 }

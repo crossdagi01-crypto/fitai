@@ -1,5 +1,7 @@
 import { auth } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { planGenerator } from '@/lib/ai/integrated-plan-generator';
+import { rejectIfAiRateLimited } from '@/lib/rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -13,6 +15,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const rateLimitResponse = await rejectIfAiRateLimited(session.user.id);
+    if (rateLimitResponse) return rateLimitResponse;
+
     const body = await req.json();
     const { weekNumber = 1, startDate, preferences = {} } = body;
 
@@ -21,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'startDate is required' }, { status: 400 });
     }
 
-    console.log('[MEAL_PLAN_GENERATE] Starting generation for user:', session.user.id);
+    logger.info('[MEAL_PLAN_GENERATE] Starting generation for user', { userId: session.user.id });
 
     // Generate meal plan using AI + recipe database
     const mealPlan = await planGenerator.generateMealPlan({
@@ -35,7 +40,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    console.log('[MEAL_PLAN_GENERATE] ✅ Meal plan generated successfully');
+    logger.info('[MEAL_PLAN_GENERATE] ✅ Meal plan generated successfully');
 
     return NextResponse.json({
       success: true,
@@ -54,7 +59,7 @@ export async function POST(req: NextRequest) {
       }
     });
   } catch (error: any) {
-    console.error('[MEAL_PLAN_GENERATE_ERROR]', error);
+    logger.error('[MEAL_PLAN_GENERATE_ERROR]', error);
     return NextResponse.json(
       {
         error: error.message || 'Failed to generate meal plan',
@@ -100,7 +105,7 @@ export async function GET(req: NextRequest) {
       mealPlans
     });
   } catch (error: any) {
-    console.error('[MEAL_PLAN_HISTORY_ERROR]', error);
+    logger.error('[MEAL_PLAN_HISTORY_ERROR]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to get meal plan history' },
       { status: 500 }

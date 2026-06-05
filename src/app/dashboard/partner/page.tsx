@@ -46,8 +46,12 @@ export default async function PartnerPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
 
-  // Non-partner users: show apply form
-  if (session.user.role !== 'PARTNER') {
+  const partner = await prisma.partner.findUnique({
+    where: { userId: session.user.id }
+  });
+
+  // Non-partner users (excluding ADMINs who have a partner account): show apply form
+  if (session.user.role !== 'PARTNER' && !(session.user.role === 'ADMIN' && partner)) {
     // Check if they have a pending application
     const existingApplication = await prisma.partnerApplication
       .findFirst({
@@ -80,11 +84,6 @@ export default async function PartnerPage() {
       </PageContainer>
     );
   }
-
-  // PARTNER role: show full dashboard
-  const partner = await prisma.partner.findUnique({
-    where: { userId: session.user.id }
-  });
 
   if (!partner) {
     return (

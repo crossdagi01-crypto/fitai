@@ -13,7 +13,6 @@ export const metadata: Metadata = {
 export default async function PartnerReferralsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
-  if (session.user.role !== 'PARTNER') redirect('/dashboard/overview');
 
   const partner = await prisma.partner.findUnique({
     where: { userId: session.user.id },
@@ -27,6 +26,10 @@ export default async function PartnerReferralsPage() {
       }
     }
   });
+
+  if (session.user.role !== 'PARTNER' && !(session.user.role === 'ADMIN' && partner)) {
+    redirect('/dashboard/overview');
+  }
 
   if (!partner) redirect('/dashboard/partner');
 

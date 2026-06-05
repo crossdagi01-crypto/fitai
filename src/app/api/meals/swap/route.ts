@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { generateJSONWithFallback } from '@/lib/ai/ai-service';
+import { rejectIfAiRateLimited } from '@/lib/rate-limit';
 import { z } from 'zod';
 
 const SwapSchema = z.object({
@@ -31,6 +33,9 @@ export async function POST(req: NextRequest) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const rateLimitResponse = await rejectIfAiRateLimited(session.user.id);
+    if (rateLimitResponse) return rateLimitResponse;
 
     const body = await req.json();
     const { mealId } = SwapSchema.parse(body);
@@ -147,7 +152,7 @@ Return ONLY valid JSON. Conform exactly to this structure:
     if (err instanceof z.ZodError) {
       return NextResponse.json({ error: err.issues[0].message }, { status: 400 });
     }
-    console.error('[MEAL_SWAP_ERROR]', err);
+    logger.error('[MEAL_SWAP_ERROR]', err);
     return NextResponse.json({ error: err.message || 'Failed to swap meal' }, { status: 500 });
   }
 }

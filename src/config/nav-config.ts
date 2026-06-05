@@ -83,6 +83,14 @@ export const navGroups: NavGroup[] = [
         isActive: false,
         shortcut: ['c', 'c'],
         items: []
+      },
+      {
+        title: 'Invite & Earn',
+        url: '/dashboard/partner',
+        icon: 'workspace',
+        isActive: false,
+        shortcut: ['i', 'i'],
+        items: []
       }
     ]
   },

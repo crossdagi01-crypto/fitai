@@ -57,7 +57,7 @@ export default async function WorkoutPage() {
       const mostRecentSessionId = logs[0].sessionId;
       const sessionLogs = logs
         .filter((l) => l.sessionId === mostRecentSessionId)
-        .sort((a, b) => a.setNumber - b.setNumber);
+        .toSorted((a, b) => a.setNumber - b.setNumber);
 
       referenceSetsMap[name] = sessionLogs.map((l) => ({
         setNumber: l.setNumber,

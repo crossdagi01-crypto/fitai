@@ -40,7 +40,14 @@ function ReferralDetailSkeleton() {
 export default async function ReferralDetailPage({ params }: Props) {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
-  if (session.user.role !== 'PARTNER') redirect('/dashboard/overview');
+
+  const partner = await prisma.partner.findUnique({
+    where: { userId: session.user.id }
+  });
+
+  if (session.user.role !== 'PARTNER' && !(session.user.role === 'ADMIN' && partner)) {
+    redirect('/dashboard/overview');
+  }
 
   const { id } = await params;
   const queryClient = getQueryClient();
