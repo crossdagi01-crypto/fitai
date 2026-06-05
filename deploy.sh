@@ -37,7 +37,8 @@ if [ -d "node_modules" ] && [ ! -L "node_modules" ]; then
 fi
 
 # Set memory limit to prevent processes from getting killed on shared hosting
-export NODE_OPTIONS="--max-old-space-size=1024"
+export NODE_OPTIONS="--max-old-space-size=1536"
+export NEXT_PUBLIC_SENTRY_DISABLED="true"
 
 echo "Running npm install..."
 npm install --production=false --legacy-peer-deps --no-audit --no-fund --prefer-offline --maxsockets 1
