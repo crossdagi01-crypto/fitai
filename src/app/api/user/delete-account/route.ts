@@ -151,7 +151,7 @@ export async function DELETE(req: NextRequest) {
   } catch (err) {
     logger.error('Account deletion failed', err, { userId });
     return NextResponse.json(
-      { error: 'Account deletion failed. Please contact support@fitlife.app.' },
+      { error: 'Account deletion failed. Please contact support@fitness.gnexuset.com.' },
       { status: 500 }
     );
   }

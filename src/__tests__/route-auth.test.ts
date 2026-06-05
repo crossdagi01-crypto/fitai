@@ -28,7 +28,7 @@ describe('API Route Auth Guards', () => {
         id: 'usr_1',
         role: 'CLIENT',
         plan: 'FREE',
-        email: 'test@fitlife.app',
+        email: 'test@fitness.gnexuset.com',
         name: 'Test User'
       };
       vi.mocked(auth as any).mockResolvedValueOnce({ user: mockUser, expires: '' });
@@ -58,7 +58,7 @@ describe('API Route Auth Guards', () => {
   // ─────────────────────────────────────────────────────────────
   describe('requireAdmin', () => {
     it('should return user if user has ADMIN role', async () => {
-      const mockAdmin = { id: 'adm_1', role: 'ADMIN', plan: 'PRO', email: 'admin@fitlife.app' };
+      const mockAdmin = { id: 'adm_1', role: 'ADMIN', plan: 'PRO', email: 'admin@fitness.gnexuset.com' };
       vi.mocked(auth as any).mockResolvedValueOnce({ user: mockAdmin, expires: '' });
 
       const result = await requireAdmin();
@@ -66,7 +66,7 @@ describe('API Route Auth Guards', () => {
     });
 
     it('should throw 403 NextResponse if user is not an ADMIN', async () => {
-      const mockClient = { id: 'usr_1', role: 'CLIENT', plan: 'FREE', email: 'client@fitlife.app' };
+      const mockClient = { id: 'usr_1', role: 'CLIENT', plan: 'FREE', email: 'client@fitness.gnexuset.com' };
       vi.mocked(auth as any).mockResolvedValue({ user: mockClient, expires: '' });
 
       await expect(requireAdmin()).rejects.toBeInstanceOf(NextResponse);
@@ -91,7 +91,7 @@ describe('API Route Auth Guards', () => {
         id: 'part_1',
         role: 'PARTNER',
         plan: 'FREE',
-        email: 'partner@fitlife.app'
+        email: 'partner@fitness.gnexuset.com'
       };
       vi.mocked(auth as any).mockResolvedValueOnce({ user: mockPartner, expires: '' });
 
@@ -100,7 +100,7 @@ describe('API Route Auth Guards', () => {
     });
 
     it('should return user if user has ADMIN role', async () => {
-      const mockAdmin = { id: 'adm_1', role: 'ADMIN', plan: 'PRO', email: 'admin@fitlife.app' };
+      const mockAdmin = { id: 'adm_1', role: 'ADMIN', plan: 'PRO', email: 'admin@fitness.gnexuset.com' };
       vi.mocked(auth as any).mockResolvedValueOnce({ user: mockAdmin, expires: '' });
 
       const result = await requirePartnerOrAdmin();
@@ -108,7 +108,7 @@ describe('API Route Auth Guards', () => {
     });
 
     it('should throw 403 if user is not PARTNER or ADMIN', async () => {
-      const mockClient = { id: 'usr_1', role: 'CLIENT', plan: 'FREE', email: 'client@fitlife.app' };
+      const mockClient = { id: 'usr_1', role: 'CLIENT', plan: 'FREE', email: 'client@fitness.gnexuset.com' };
       vi.mocked(auth as any).mockResolvedValue({ user: mockClient, expires: '' });
 
       await expect(requirePartnerOrAdmin()).rejects.toBeInstanceOf(NextResponse);
@@ -134,7 +134,7 @@ describe('API Route Auth Guards', () => {
         throw responseToThrow;
       });
 
-      const mockReq = new NextRequest('https://fitlife.app/api/test');
+      const mockReq = new NextRequest('https://fitness.gnexuset.com/api/test');
       const res = await handler(mockReq);
 
       expect(res).toBe(responseToThrow);
@@ -146,7 +146,7 @@ describe('API Route Auth Guards', () => {
         throw new Error('Database crash!');
       });
 
-      const mockReq = new NextRequest('https://fitlife.app/api/test');
+      const mockReq = new NextRequest('https://fitness.gnexuset.com/api/test');
       const res = await handler(mockReq);
 
       expect(res.status).toBe(500);

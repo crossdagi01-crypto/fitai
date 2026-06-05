@@ -319,7 +319,7 @@ export function AdminAdsClient() {
                   </Label>
                   <Input
                     id='targetUrl'
-                    placeholder='https://fitlife.app/billing'
+                    placeholder='https://fitness.gnexuset.com/billing'
                     value={targetUrl}
                     onChange={(e) => setTargetUrl(e.target.value)}
                     className='bg-zinc-900 border-zinc-800 text-zinc-100 focus:border-amber-500/50'
@@ -657,7 +657,7 @@ export function AdminAdsClient() {
                 </Label>
                 <Input
                   id='edit-targetUrl'
-                  placeholder='https://fitlife.app/billing'
+                  placeholder='https://fitness.gnexuset.com/billing'
                   value={targetUrl}
                   onChange={(e) => setTargetUrl(e.target.value)}
                   className='bg-zinc-900 border-zinc-800 text-zinc-100 focus:border-amber-500/50'

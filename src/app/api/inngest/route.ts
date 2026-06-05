@@ -5,7 +5,7 @@
  * Inngest calls this endpoint to deliver events and receive function results.
  *
  * Register at: https://app.inngest.com/ → Functions → Sync
- * URL: https://fitlife.app/api/inngest
+ * URL: https://fitness.gnexuset.com/api/inngest
  */
 
 import { serve } from 'inngest/next';
