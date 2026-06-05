@@ -3,18 +3,5 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/gnexusqa/fitness.gnexuset.com
     - cd $DEPLOYPATH
-    - |
-      if [ -d "/home/gnexusqa/nodevenv/fitness.gnexuset.com" ]; then
-        ACTIVATE_PATH=$(find /home/gnexusqa/nodevenv/fitness.gnexuset.com -name activate | head -n 1)
-        if [ -n "$ACTIVATE_PATH" ]; then
-          source "$ACTIVATE_PATH"
-        fi
-      elif [ -d "${HOME}/.nvm" ]; then
-        export NVM_DIR="${HOME}/.nvm"
-        source "${NVM_DIR}/nvm.sh"
-        nvm use --lts || nvm use node
-      fi
-    - node -v
-    - npm -v
-    - npm install --production=false
-    - npm run build
+    - bash deploy.sh
+
