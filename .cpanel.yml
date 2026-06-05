@@ -1,0 +1,8 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/gnexusqa/fitness.gnexuset.com
+    - /usr/local/bin/node -v
+    - cd $DEPLOYPATH
+    - /usr/local/bin/npm install --production=false
+    - /usr/local/bin/npm run build
