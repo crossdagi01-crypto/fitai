@@ -36,8 +36,11 @@ if [ -d "node_modules" ] && [ ! -L "node_modules" ]; then
   rm -rf node_modules
 fi
 
+# Set memory limit to prevent processes from getting killed on shared hosting
+export NODE_OPTIONS="--max-old-space-size=512"
+
 echo "Running npm install..."
-npm install --production=false --legacy-peer-deps
+npm install --production=false --legacy-peer-deps --no-audit --no-fund --prefer-offline --maxsockets 1
 
 echo "Running npm run build..."
 npm run build
