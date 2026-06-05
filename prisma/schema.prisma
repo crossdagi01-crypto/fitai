@@ -564,17 +564,17 @@ model ProcessedWebhookEvent {
 }
 
 model SubscriptionEvent {
-  id         String   @id @default(cuid())
-  userId     String
-  referralId String?
-  provider   String
-  eventType  String
-  amount     Float
-  amountCents Int     @default(0)
-  currency   String
-  externalId String
-  month      String
-  createdAt  DateTime @default(now())
+  id          String   @id @default(cuid())
+  userId      String
+  referralId  String?
+  provider    String
+  eventType   String
+  amount      Float
+  amountCents Int      @default(0)
+  currency    String
+  externalId  String
+  month       String
+  createdAt   DateTime @default(now())
 
   @@index([referralId, createdAt])
 }

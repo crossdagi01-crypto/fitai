@@ -17,11 +17,16 @@
     "node_modules/**",
     "scripts/**",
     "pnpm-lock.yaml",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "temp-repos/**",
+    "scratch/**"
   ],
   "overrides": [
     {
-      "files": ["*.md", "*.mdc"],
+      "files": [
+        "*.md",
+        "*.mdc"
+      ],
       "options": {
         "proseWrap": "preserve"
       }
