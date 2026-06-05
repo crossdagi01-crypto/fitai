@@ -134,9 +134,14 @@ export function PartnerDashboardClient() {
             </p>
             <div className='flex items-center gap-2'>
               <code className='flex-1 rounded-xl border bg-background/50 px-3.5 py-2.5 text-sm font-mono text-[#4F8EF7] truncate border-border/60'>
-                https://fitlife.ai/ref/{data.referralCode}
+                {typeof window !== 'undefined'
+                  ? window.location.origin
+                  : 'https://fitness.gnexuset.com'}
+                /ref/{data.referralCode}
               </code>
-              <CopyButton value={`https://fitlife.ai/ref/${data.referralCode}`} />
+              <CopyButton
+                value={`${typeof window !== 'undefined' ? window.location.origin : 'https://fitness.gnexuset.com'}/ref/${data.referralCode}`}
+              />
             </div>
             <p className='text-[11px] text-muted-foreground mt-2'>
               Share this link with clients. They get access, you get ongoing monthly commissions.

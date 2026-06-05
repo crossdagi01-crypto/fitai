@@ -170,7 +170,7 @@ export async function callOpenRouter(
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
-        'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://fitlife.app',
+        'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://fitness.gnexuset.com',
         'X-Title': 'FitLife AI'
       },
       body: JSON.stringify({

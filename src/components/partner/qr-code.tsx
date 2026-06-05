@@ -15,7 +15,10 @@ export function PartnerQrCode({ referralCode }: PartnerQrCodeProps) {
   const [isDownloading, setIsDownloading] = useState(false);
 
   const getDestinationUrl = () => {
-    const base = process.env.NEXT_PUBLIC_APP_URL || 'https://fitlife.ai';
+    const base =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : process.env.NEXT_PUBLIC_APP_URL || 'https://fitness.gnexuset.com';
     const params = `?ref=${referralCode}`;
     switch (destination) {
       case 'onboarding':

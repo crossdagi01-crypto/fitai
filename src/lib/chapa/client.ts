@@ -489,7 +489,7 @@ export async function initiateChapaPayment(
 
   const chapa = getChapa();
   const txRef = `fitlife-${userId}-${Date.now()}`;
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://fitlife.app';
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://fitness.gnexuset.com';
 
   const checkoutData = await chapa.initializeTransaction({
     amount,

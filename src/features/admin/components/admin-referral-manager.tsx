@@ -340,10 +340,12 @@ export default function ReferralManagerClient({
 
   // Render mock template preview replacement
   const renderPreviewText = (body: string, code: string = 'FITLIFE50') => {
+    const base =
+      typeof window !== 'undefined' ? window.location.origin : 'https://fitness.gnexuset.com';
     return body
       .replace(/{referralCode}/g, code)
       .replace(/{partnerName}/g, 'Alex Carter')
-      .replace(/{appUrl}/g, 'https://fitlife.ai/invite')
+      .replace(/{appUrl}/g, `${base}/invite`)
       .replace(/{planName}/g, 'Pro Plan');
   };
 

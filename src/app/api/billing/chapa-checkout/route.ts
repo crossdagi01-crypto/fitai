@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     const checkoutData = await chapa.initializeTransaction({
       amount: planConfig.etbPrice,
       currency: 'ETB',
-      email: session.user.email || 'user@fitlife.ai',
+      email: session.user.email || 'user@fitness.gnexuset.com',
       first_name: session.user.name?.split(' ')[0] || 'Client',
       last_name: session.user.name?.split(' ')[1] || 'User',
       tx_ref: txRef,

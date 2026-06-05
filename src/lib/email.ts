@@ -33,8 +33,8 @@ function getResend(): Resend | null {
   return _resend;
 }
 
-const FROM_ADDRESS = process.env.EMAIL_FROM ?? 'FitLife AI <noreply@fitlife.app>';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://fitlife.app';
+const FROM_ADDRESS = process.env.EMAIL_FROM ?? 'FitLife AI <noreply@fitness.gnexuset.com>';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://fitness.gnexuset.com';
 
 // ─────────────────────────────────────────────────────────
 // Core Send Helper

@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { getChapa } from '@/lib/chapa/client';
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     const checkoutData = await chapa.initializeTransaction({
       amount: amount,
       currency: 'ETB',
-      email: session.user.email || 'user@fitlife.ai',
+      email: session.user.email || 'user@fitness.gnexuset.com',
       first_name: session.user.name?.split(' ')[0] || 'Client',
       last_name: session.user.name?.split(' ')[1] || 'User',
       tx_ref: txRef,

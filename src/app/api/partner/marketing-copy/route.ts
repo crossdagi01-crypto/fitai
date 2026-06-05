@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
 
     const { platform = 'instagram', tone = 'motivating', topic = 'general' } = await req.json();
 
-    const referralLink = `${process.env.NEXT_PUBLIC_APP_URL || 'https://fitlife.ai'}/ref/${partner.referralCode}`;
+    const referralLink = `${process.env.NEXT_PUBLIC_APP_URL || 'https://fitness.gnexuset.com'}/ref/${partner.referralCode}`;
 
     const prompt = `You are the marketing assistant for FitLife AI, a premium AI-powered fitness, workout and meal planner app.
 Your partner (influencer/affiliate) is generating marketing copy to promote their referral link.
