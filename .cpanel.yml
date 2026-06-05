@@ -3,5 +3,8 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/gnexusqa/fitness.gnexuset.com
     - cd $DEPLOYPATH
-    - bash deploy.sh
+    - tr -d '\r' < deploy.sh > deploy_run.sh
+    - chmod +x deploy_run.sh
+    - ./deploy_run.sh
+
 
