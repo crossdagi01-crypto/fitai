@@ -31,6 +31,11 @@ echo "Node version: $(node -v 2>&1 || echo 'not found')"
 echo "NPM version: $(npm -v 2>&1 || echo 'not found')"
 
 # 4. Install dependencies and build
+if [ -d "node_modules" ] && [ ! -L "node_modules" ]; then
+  echo "Found physical node_modules directory. Removing it to allow CloudLinux Selector to use its symlink..."
+  rm -rf node_modules
+fi
+
 echo "Running npm install..."
 npm install --production=false
 
