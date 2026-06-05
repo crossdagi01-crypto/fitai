@@ -132,11 +132,6 @@ const baseConfig: NextConfig = {
     ignoreBuildErrors: true
   },
 
-  // ── ESLint in Build ────────────────────────────────────
-  eslint: {
-    ignoreDuringBuilds: true
-  },
-
   // ── Experimental Features ──────────────────────────────
   experimental: {
     // Optimize package imports — reduces bundle size for icon libraries
