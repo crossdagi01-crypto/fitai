@@ -37,12 +37,16 @@ if [ -d "node_modules" ] && [ ! -L "node_modules" ]; then
 fi
 
 # Set memory limit to prevent processes from getting killed on shared hosting
-export NODE_OPTIONS="--max-old-space-size=512"
+export NODE_OPTIONS="--max-old-space-size=1024"
 
 echo "Running npm install..."
 npm install --production=false --legacy-peer-deps --no-audit --no-fund --prefer-offline --maxsockets 1
 
 echo "Running npm run build..."
 npm run build
+
+echo "Restarting application..."
+mkdir -p tmp
+touch tmp/restart.txt
 
 echo "=== Deployment steps completed successfully ==="
