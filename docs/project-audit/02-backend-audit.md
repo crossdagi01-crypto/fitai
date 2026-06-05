@@ -130,7 +130,7 @@ Fix:
 Create a route handler wrapper:
 
 ```ts
-withApiHandler(async ({ req, session }) => {})
+withApiHandler(async ({ req, session }) => {});
 ```
 
 Features:
@@ -169,4 +169,3 @@ Features:
 - [ ] Apply rate limiting to all expensive AI routes.
 - [ ] Add route tests for admin, partner, client, and unauthenticated requests.
 - [ ] Replace `console` calls with `logger`.
-

@@ -4,11 +4,11 @@ import path from 'path';
 export default defineConfig({
   test: {
     environment: 'node',
-    exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/.next/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/.next/**']
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
-  },
+      '@': path.resolve(__dirname, './src')
+    }
+  }
 });

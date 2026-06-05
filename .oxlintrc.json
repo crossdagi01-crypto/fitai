@@ -6,7 +6,24 @@
     "browser": true,
     "node": true
   },
-  "ignorePatterns": [".next/**", "out/**", "build/**", "next-env.d.ts", "scripts/**", "temp-repos/**", "scratch/**", "node_modules/**", "*.png", "*.jpg", "*.txt", "*.ps1", "*.py", "bun.lock", "package-lock.json", "tsconfig.tsbuildinfo"],
+  "ignorePatterns": [
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "scripts/**",
+    "temp-repos/**",
+    "scratch/**",
+    "node_modules/**",
+    "*.png",
+    "*.jpg",
+    "*.txt",
+    "*.ps1",
+    "*.py",
+    "bun.lock",
+    "package-lock.json",
+    "tsconfig.tsbuildinfo"
+  ],
   "settings": {
     "jsx-a11y": {
       "components": {

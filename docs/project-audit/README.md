@@ -42,4 +42,3 @@ Main causes:
 Main cause:
 
 - Next.js 16 defaults to Turbopack, but `next.config.ts` contains a custom `webpack` function. The project must either build with `next build --webpack` or migrate config to Turbopack.
-

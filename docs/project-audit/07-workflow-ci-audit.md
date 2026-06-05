@@ -198,4 +198,3 @@ Fix:
 - [ ] Add Playwright smoke tests.
 - [ ] Decide npm vs bun and clean lockfiles.
 - [ ] Make high-severity audit blocking before production.
-

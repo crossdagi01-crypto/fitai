@@ -51,7 +51,8 @@ Option B: migrate config.
 Option C: silence with empty Turbopack config only if custom webpack is not needed.
 
 ```ts
-turbopack: {}
+turbopack: {
+}
 ```
 
 Recommended:
@@ -147,4 +148,3 @@ Recommendations:
 - [ ] Validate Docker build.
 - [ ] Add healthcheck endpoint.
 - [ ] Verify Vercel deploy environment variables.
-

@@ -58,7 +58,12 @@ describe('API Route Auth Guards', () => {
   // ─────────────────────────────────────────────────────────────
   describe('requireAdmin', () => {
     it('should return user if user has ADMIN role', async () => {
-      const mockAdmin = { id: 'adm_1', role: 'ADMIN', plan: 'PRO', email: 'admin@fitness.gnexuset.com' };
+      const mockAdmin = {
+        id: 'adm_1',
+        role: 'ADMIN',
+        plan: 'PRO',
+        email: 'admin@fitness.gnexuset.com'
+      };
       vi.mocked(auth as any).mockResolvedValueOnce({ user: mockAdmin, expires: '' });
 
       const result = await requireAdmin();
@@ -66,7 +71,12 @@ describe('API Route Auth Guards', () => {
     });
 
     it('should throw 403 NextResponse if user is not an ADMIN', async () => {
-      const mockClient = { id: 'usr_1', role: 'CLIENT', plan: 'FREE', email: 'client@fitness.gnexuset.com' };
+      const mockClient = {
+        id: 'usr_1',
+        role: 'CLIENT',
+        plan: 'FREE',
+        email: 'client@fitness.gnexuset.com'
+      };
       vi.mocked(auth as any).mockResolvedValue({ user: mockClient, expires: '' });
 
       await expect(requireAdmin()).rejects.toBeInstanceOf(NextResponse);
@@ -100,7 +110,12 @@ describe('API Route Auth Guards', () => {
     });
 
     it('should return user if user has ADMIN role', async () => {
-      const mockAdmin = { id: 'adm_1', role: 'ADMIN', plan: 'PRO', email: 'admin@fitness.gnexuset.com' };
+      const mockAdmin = {
+        id: 'adm_1',
+        role: 'ADMIN',
+        plan: 'PRO',
+        email: 'admin@fitness.gnexuset.com'
+      };
       vi.mocked(auth as any).mockResolvedValueOnce({ user: mockAdmin, expires: '' });
 
       const result = await requirePartnerOrAdmin();
@@ -108,7 +123,12 @@ describe('API Route Auth Guards', () => {
     });
 
     it('should throw 403 if user is not PARTNER or ADMIN', async () => {
-      const mockClient = { id: 'usr_1', role: 'CLIENT', plan: 'FREE', email: 'client@fitness.gnexuset.com' };
+      const mockClient = {
+        id: 'usr_1',
+        role: 'CLIENT',
+        plan: 'FREE',
+        email: 'client@fitness.gnexuset.com'
+      };
       vi.mocked(auth as any).mockResolvedValue({ user: mockClient, expires: '' });
 
       await expect(requirePartnerOrAdmin()).rejects.toBeInstanceOf(NextResponse);

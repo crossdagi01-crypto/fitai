@@ -149,10 +149,7 @@ const baseConfig: NextConfig = {
   // bundling them through webpack. This eliminates the "Critical dependency:
   // the request of a dependency is an expression" warnings from
   // @prisma/instrumentation → @opentelemetry → Sentry.
-  serverExternalPackages: [
-    '@opentelemetry/instrumentation',
-    '@prisma/instrumentation'
-  ],
+  serverExternalPackages: ['@opentelemetry/instrumentation', '@prisma/instrumentation'],
 
   // ── Remove console.log in production ──────────────────
   compiler: {

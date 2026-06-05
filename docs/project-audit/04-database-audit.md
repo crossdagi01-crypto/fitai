@@ -144,4 +144,3 @@ Only add indexes after checking real query patterns and avoiding index bloat.
 - [ ] Add payment/referral idempotency constraints.
 - [ ] Add deleted-user route tests.
 - [ ] Review index coverage against real queries.
-

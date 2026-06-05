@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "author": {
-    "name": "FitLife AI",
-    "url": "https://fitlife.app"
+    "name": "gfitness",
+    "url": "https://fitness.gnexuset.com"
   },
   "scripts": {
     "dev": "node -e \"try { require('./scripts/postinstall.js') } catch(e) {}\" && next dev",
