@@ -1,8 +1,10 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/gnexusqa/fitness.gnexuset.com
-    - /usr/local/bin/node -v
-    - cd $DEPLOYPATH
-    - /usr/local/bin/npm install --production=false
-    - /usr/local/bin/npm run build
+    - export NVM_DIR="${HOME}/.nvm"
+    - source "${NVM_DIR}/nvm.sh"
+    - nvm use --lts || nvm use node
+    - node -v
+    - npm -v
+    - npm install --production=false
+    - npm run build
