@@ -50,8 +50,16 @@ export default async function PartnerPage() {
     where: { userId: session.user.id }
   });
 
+  // If user has a partner record but their role is not set to PARTNER in the DB, auto-update it
+  if (partner && session.user.role !== 'PARTNER' && session.user.role !== 'ADMIN') {
+    await prisma.user.update({
+      where: { id: session.user.id },
+      data: { role: 'PARTNER' }
+    });
+  }
+
   // Non-partner users (excluding ADMINs who have a partner account): show apply form
-  if (session.user.role !== 'PARTNER' && !(session.user.role === 'ADMIN' && partner)) {
+  if (!partner && session.user.role !== 'PARTNER' && session.user.role !== 'ADMIN') {
     // Check if they have a pending application
     const existingApplication = await prisma.partnerApplication
       .findFirst({

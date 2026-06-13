@@ -24,33 +24,40 @@ export async function POST(req: NextRequest) {
     const chapa = getChapa();
     const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
     const txRef = `chapa-tx-${crypto.randomUUID()}`;
-    const currentMonth = new Date().toISOString().substring(0, 7); // e.g. '2026-05'
+    const currentMonth = new Date().toISOString().substring(0, 7);
 
-    // Check if user is referred by a partner
+    // Check if user is referred by an active partner
     const referral = await prisma.referral.findUnique({
       where: { userId: session.user.id },
-      include: {
-        partner: true
-      }
+      include: { partner: true }
     });
 
-    let subaccounts: any[] | undefined = undefined;
+    // ── Auto Split-Payment via Chapa Subaccount (Gap #20) ─────────────────
+    // Conditions: ACTIVE/PENDING referral + partner registered a Chapa subaccount
+    type ChapaSubaccount = {
+      subaccount: string;
+      split_type: 'percentage' | 'flat';
+      split_value: number;
+    };
+    let subaccounts: ChapaSubaccount[] | undefined;
 
-    // If referred and partner has a Chapa subaccount, prepare split payment
-    if (referral && referral.partner && referral.partner.chapaSubaccountId) {
+    if (referral?.partner?.chapaSubaccountId && ['ACTIVE', 'PENDING'].includes(referral.status)) {
       const partner = referral.partner;
-      const commissionRate = partner.commissionRate || 0.15;
+      // Cap at 50% to prevent Chapa from rejecting negative-remainder splits
+      const commissionRate = Math.min(partner.commissionRate ?? 0.15, 0.5);
 
       subaccounts = [
         {
-          subaccount: partner.chapaSubaccountId,
+          subaccount: partner.chapaSubaccountId as string,
           split_type: 'percentage',
           split_value: commissionRate
         }
       ];
 
+      const partnerShare = (planConfig.etbPrice * commissionRate).toFixed(2);
       logger.info(
-        `Chapa Split Payment configured: Partner ${partner.id} receives ${(commissionRate * 100).toFixed(1)}% of ${planConfig.etbPrice} ETB`
+        `[CHAPA_SPLIT] Partner ${partner.id} receives ${(commissionRate * 100).toFixed(1)}% ` +
+          `= ${partnerShare} ETB of ${planConfig.etbPrice} ETB`
       );
     }
 
@@ -58,7 +65,7 @@ export async function POST(req: NextRequest) {
     const subscriptionEvent = await prisma.subscriptionEvent.create({
       data: {
         userId: session.user.id,
-        referralId: referral?.id || null,
+        referralId: referral?.id ?? null,
         provider: 'chapa',
         eventType: 'checkout',
         amount: planConfig.etbPrice,
@@ -85,7 +92,7 @@ export async function POST(req: NextRequest) {
       meta: {
         userId: session.user.id,
         plan: plan,
-        referralId: referral?.id || '',
+        referralId: referral?.id ?? '',
         subscriptionEventId: subscriptionEvent.id
       },
       ...(subaccounts ? { subaccounts } : {})

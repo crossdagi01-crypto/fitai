@@ -25,14 +25,18 @@ const securityHeaders = [
   // Restrict browser features
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=()'
+    value: 'camera=(), microphone=(), geolocation=(self), payment=(), usb=(), bluetooth=()'
   },
 
   // HTTP Strict Transport Security (2 years, include subdomains, preload)
-  {
-    key: 'Strict-Transport-Security',
-    value: 'max-age=63072000; includeSubDomains; preload'
-  },
+  ...(process.env.NODE_ENV === 'production'
+    ? [
+        {
+          key: 'Strict-Transport-Security',
+          value: 'max-age=63072000; includeSubDomains; preload'
+        }
+      ]
+    : []),
 
   // Content Security Policy — restrictive but allows necessary resources
   {
@@ -43,23 +47,27 @@ const securityHeaders = [
       // 'unsafe-eval' is required by React in development (error overlay, source maps).
       // It is intentionally excluded from production builds.
       process.env.NODE_ENV === 'development'
-        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.youtube.com https://www.googletagmanager.com"
-        : "script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.youtube.com https://www.googletagmanager.com https://unpkg.com"
+        : "script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com https://unpkg.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
       "font-src 'self' https://fonts.gstatic.com",
       // HTTPS only — no http: sources
       "img-src 'self' data: blob: https:",
       // Allow YouTube embeds and AI provider connections
       "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
       // Narrowed: specific known providers only — no broad wss:/ws:
-      "connect-src 'self' https://api.openrouter.ai https://generativelanguage.googleapis.com https://o*.ingest.sentry.io https://app.inngest.com wss://app.inngest.com wss://*.upstash.io",
+      process.env.NODE_ENV === 'development'
+        ? "connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:* https://api.openrouter.ai https://generativelanguage.googleapis.com https://*.ingest.sentry.io https://app.inngest.com wss://app.inngest.com wss://*.upstash.io"
+        : "connect-src 'self' https://api.openrouter.ai https://generativelanguage.googleapis.com https://*.ingest.sentry.io https://app.inngest.com wss://app.inngest.com wss://*.upstash.io",
       "media-src 'self' https://www.youtube.com",
       "object-src 'none'",
       "base-uri 'self'",
-      "form-action 'self'",
+      "form-action 'self' https://accounts.google.com",
       "frame-ancestors 'none'",
-      'upgrade-insecure-requests'
-    ].join('; ')
+      ...(process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_APP_URL?.startsWith('https')
+        ? ['upgrade-insecure-requests']
+        : [])
+    ].filter(Boolean).join('; ')
   }
 ];
 
@@ -129,7 +137,7 @@ const baseConfig: NextConfig = {
   // ── TypeScript in Build ────────────────────────────────
   typescript: {
     // Fail production builds on TS errors
-    ignoreBuildErrors: true
+    ignoreBuildErrors: false
   },
 
   // ── Experimental Features ──────────────────────────────
@@ -183,7 +191,7 @@ const baseConfig: NextConfig = {
   },
 
   // ── Packages that need server-side transpilation ───────
-  transpilePackages: ['geist'],
+  transpilePackages: [],
 
   // ── Powered-By header removal ──────────────────────────
   poweredByHeader: false

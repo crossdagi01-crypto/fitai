@@ -25,7 +25,8 @@ export default async function PartnerPayoutsPage() {
     }
   });
 
-  if (session.user.role !== 'PARTNER' && !(session.user.role === 'ADMIN' && partner)) {
+  const isPartner = partner || session.user.role === 'PARTNER' || session.user.role === 'ADMIN';
+  if (!isPartner) {
     redirect('/dashboard/overview');
   }
 

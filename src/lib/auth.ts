@@ -63,6 +63,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         GoogleProvider({
           clientId,
           clientSecret,
+          allowDangerousEmailAccountLinking: true,
           authorization: {
             params: {
               prompt: 'consent',
@@ -131,7 +132,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             image: user.image,
             role: user.role,
             plan: user.plan,
-            roleUpdatedAt: user.roleUpdatedAt.getTime()
+            roleUpdatedAt: user.roleUpdatedAt?.getTime() ?? Date.now()
           };
         } catch (e) {
           logger.error('Auth: Database error during authorize', e);

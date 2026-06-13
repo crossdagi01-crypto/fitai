@@ -7,8 +7,8 @@ import type { Metadata } from 'next';
 import { AdminReviewQueue } from '@/features/admin/components/admin-review-queue';
 import { AdminClientTable } from '@/features/admin/components/admin-client-table';
 import Link from 'next/link';
+import { Icons } from '@/components/icons';
 import { CustomIcons } from '@/components/custom-icons';
-import { IconCreditCard, IconSettings, IconArrowRight } from '@tabler/icons-react';
 
 export const metadata: Metadata = {
   title: 'Admin — FitLife AI',
@@ -131,10 +131,10 @@ export default async function AdminPage() {
   ];
 
   const statIconMap = {
-    people: CustomIcons.People,
-    billing: IconCreditCard,
-    clipboard: CustomIcons.Clipboard,
-    finance: CustomIcons.Finance
+    people: Icons.user,
+    billing: Icons.creditCard,
+    clipboard: Icons.post,
+    finance: Icons.billing
   };
 
   return (
@@ -231,14 +231,14 @@ export default async function AdminPage() {
                     </div>
                   </div>
                 </div>
-                <IconArrowRight size={14} className='text-muted-foreground' />
+                <Icons.chevronRight size={14} className='text-muted-foreground' />
               </Link>
               <Link
                 href='/dashboard/admin/clients'
                 className='flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/40 transition-colors'
               >
                 <div className='flex items-center gap-2.5'>
-                  <CustomIcons.People size={20} />
+                  <Icons.user size={20} />
                   <div className='text-left'>
                     <div className='text-xs font-bold'>Clients</div>
                     <div className='text-[10px] text-muted-foreground'>
@@ -246,14 +246,44 @@ export default async function AdminPage() {
                     </div>
                   </div>
                 </div>
-                <IconArrowRight size={14} className='text-muted-foreground' />
+                <Icons.chevronRight size={14} className='text-muted-foreground' />
+              </Link>
+              <Link
+                href='/dashboard/admin/locations'
+                className='flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/40 transition-colors'
+              >
+                <div className='flex items-center gap-2.5'>
+                  <Icons.mapPin size={20} className='text-foreground' />
+                  <div className='text-left'>
+                    <div className='text-xs font-bold'>Locations Directory</div>
+                    <div className='text-[10px] text-muted-foreground'>
+                      Manage gyms &amp; clean-eating cafes
+                    </div>
+                  </div>
+                </div>
+                <Icons.chevronRight size={14} className='text-muted-foreground' />
+              </Link>
+              <Link
+                href='/dashboard/admin/trainers'
+                className='flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/40 transition-colors'
+              >
+                <div className='flex items-center gap-2.5'>
+                  <Icons.user size={20} className='text-foreground' />
+                  <div className='text-left'>
+                    <div className='text-xs font-bold'>Trainer Management</div>
+                    <div className='text-[10px] text-muted-foreground'>
+                      Commission splits &amp; trainer credentials
+                    </div>
+                  </div>
+                </div>
+                <Icons.chevronRight size={14} className='text-muted-foreground' />
               </Link>
               <Link
                 href='/dashboard/admin/referral-manager'
                 className='flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/40 transition-colors'
               >
                 <div className='flex items-center gap-2.5'>
-                  <CustomIcons.Referral size={20} />
+                  <Icons.workspace size={20} />
                   <div className='text-left'>
                     <div className='text-xs font-bold'>Referral Program</div>
                     <div className='text-[10px] text-muted-foreground'>
@@ -261,14 +291,14 @@ export default async function AdminPage() {
                     </div>
                   </div>
                 </div>
-                <IconArrowRight size={14} className='text-muted-foreground' />
+                <Icons.chevronRight size={14} className='text-muted-foreground' />
               </Link>
               <Link
                 href='/dashboard/admin/settings'
                 className='flex items-center justify-between p-3 rounded-xl bg-muted/40 hover:bg-muted border border-border/40 transition-colors'
               >
                 <div className='flex items-center gap-2.5'>
-                  <IconSettings size={20} />
+                  <Icons.settings size={20} />
                   <div className='text-left'>
                     <div className='text-xs font-bold'>AI Configuration</div>
                     <div className='text-[10px] text-muted-foreground'>
@@ -276,7 +306,7 @@ export default async function AdminPage() {
                     </div>
                   </div>
                 </div>
-                <IconArrowRight size={14} className='text-muted-foreground' />
+                <Icons.chevronRight size={14} className='text-muted-foreground' />
               </Link>
             </CardContent>
           </Card>

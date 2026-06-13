@@ -9,8 +9,11 @@ export default async function PartnerApplyPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/signin');
 
-  // If already a partner, redirect to dashboard
-  if (session.user.role === 'PARTNER') {
+  const partner = await prisma.partner.findUnique({
+    where: { userId: session.user.id }
+  });
+
+  if (partner || session.user.role === 'PARTNER') {
     redirect('/dashboard/partner');
   }
 

@@ -75,9 +75,7 @@ export function StepDiet({ data, onUpdate }: StepProps) {
       </div>
 
       <div className='space-y-3'>
-        <label htmlFor='dietary-restrictions-group' className='text-sm font-medium'>
-          Dietary restrictions
-        </label>
+        <span className='text-sm font-medium block'>Dietary restrictions</span>
         <div
           id='dietary-restrictions-group'
           role='group'
@@ -88,17 +86,15 @@ export function StepDiet({ data, onUpdate }: StepProps) {
             <ToggleChip
               key={r}
               label={r}
-              selected={data.restrictions.includes(r)}
-              onToggle={() => onUpdate({ restrictions: toggleArray(data.restrictions, r) })}
+              selected={(data.restrictions || []).includes(r)}
+              onToggle={() => onUpdate({ restrictions: toggleArray(data.restrictions || [], r) })}
             />
           ))}
         </div>
       </div>
 
       <div className='space-y-3'>
-        <label htmlFor='allergies-group' className='text-sm font-medium'>
-          Allergies
-        </label>
+        <span className='text-sm font-medium block'>Allergies</span>
         <div
           id='allergies-group'
           role='group'
@@ -109,17 +105,17 @@ export function StepDiet({ data, onUpdate }: StepProps) {
             <ToggleChip
               key={a}
               label={a}
-              selected={data.allergies.includes(a)}
-              onToggle={() => onUpdate({ allergies: toggleArray(data.allergies, a) })}
+              selected={(data.allergies || []).includes(a)}
+              onToggle={() => onUpdate({ allergies: toggleArray(data.allergies || [], a) })}
             />
           ))}
         </div>
       </div>
 
       <div className='space-y-3'>
-        <label htmlFor='cuisines-group' className='text-sm font-medium'>
+        <span className='text-sm font-medium block'>
           Preferred cuisines <span className='text-muted-foreground'>(pick any)</span>
-        </label>
+        </span>
         <div
           id='cuisines-group'
           role='group'
@@ -130,8 +126,8 @@ export function StepDiet({ data, onUpdate }: StepProps) {
             <ToggleChip
               key={c}
               label={c}
-              selected={data.cuisines.includes(c)}
-              onToggle={() => onUpdate({ cuisines: toggleArray(data.cuisines, c) })}
+              selected={(data.cuisines || []).includes(c)}
+              onToggle={() => onUpdate({ cuisines: toggleArray(data.cuisines || [], c) })}
             />
           ))}
         </div>

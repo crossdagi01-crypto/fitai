@@ -25,13 +25,14 @@ export function StepMetrics({ data, onUpdate }: StepProps) {
 
       {/* Sex */}
       <div className='space-y-2'>
-        <label className='text-sm font-medium'>Biological sex</label>
-        <div className='grid grid-cols-2 gap-3'>
+        <span className='text-sm font-medium block'>Biological sex</span>
+        <div className='grid grid-cols-2 gap-3' role='group' aria-label='Biological sex'>
           {(['MALE', 'FEMALE'] as const).map((s) => (
             <button
               key={s}
               type='button'
               onClick={() => onUpdate({ sex: s })}
+              aria-label={`Select ${s.toLowerCase()}`}
               className={`rounded-xl border-2 p-4 text-left transition-all ${
                 data.sex === s
                   ? 'border-[#4F8EF7] bg-blue-50 dark:bg-blue-950/20'
@@ -49,12 +50,16 @@ export function StepMetrics({ data, onUpdate }: StepProps) {
 
       {/* Age */}
       <div className='space-y-2'>
-        <label className='text-sm font-medium'>Age</label>
+        <label htmlFor='onboarding-age' className='text-sm font-medium'>
+          Age
+        </label>
         <div className='flex items-center gap-4'>
           <input
+            id='onboarding-age'
             type='range'
             min={16}
             max={80}
+            aria-label='Age'
             value={data.age}
             onChange={(e) => onUpdate({ age: Number(e.target.value) })}
             className='flex-1 accent-[#4F8EF7]'
@@ -68,22 +73,30 @@ export function StepMetrics({ data, onUpdate }: StepProps) {
       {/* Height & Weight */}
       <div className='grid grid-cols-2 gap-4'>
         <div className='space-y-2'>
-          <label className='text-sm font-medium'>Height (cm)</label>
+          <label htmlFor='onboarding-height' className='text-sm font-medium'>
+            Height (cm)
+          </label>
           <input
+            id='onboarding-height'
             type='number'
             min={140}
             max={220}
+            aria-label='Height in centimeters'
             value={data.heightCm}
             onChange={(e) => onUpdate({ heightCm: Number(e.target.value) })}
             className='border-input bg-background w-full rounded-lg border px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#4F8EF7]'
           />
         </div>
         <div className='space-y-2'>
-          <label className='text-sm font-medium'>Weight (kg)</label>
+          <label htmlFor='onboarding-weight' className='text-sm font-medium'>
+            Weight (kg)
+          </label>
           <input
+            id='onboarding-weight'
             type='number'
             min={30}
             max={300}
+            aria-label='Weight in kilograms'
             value={data.weightKg}
             onChange={(e) => onUpdate({ weightKg: Number(e.target.value) })}
             className='border-input bg-background w-full rounded-lg border px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#4F8EF7]'

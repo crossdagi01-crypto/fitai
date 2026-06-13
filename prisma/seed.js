@@ -439,6 +439,209 @@ async function main() {
   }
 
   console.info(`✅ Successfully seeded ${upsertCount} premium healthy food gallery definitions.`);
+
+  console.info('🌱 Seeding Gyms...');
+  const GYM_PRESETS = [
+    {
+      id: 'g-iron-paradise',
+      name: 'Iron Paradise Gym',
+      description:
+        'A premium strength training facility with state-of-the-art weights and elite coaching.',
+      address: 'Bole Road, near Friendship Mall, Addis Ababa',
+      latitude: 9.032,
+      longitude: 38.75,
+      contactNumber: '+251 911 223 344',
+      website: 'https://ironparadise.example.com',
+      imageUrl:
+        'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&q=80&w=500',
+      amenities: [
+        'Cardio Area',
+        'Free Weights',
+        'Sauna',
+        'Personal Trainers',
+        'Lockers',
+        'Showers'
+      ],
+      pricing: [
+        { period: 'Monthly', price: '1500 ETB' },
+        { period: 'Quarterly', price: '4000 ETB' },
+        { period: 'Annual', price: '14000 ETB' }
+      ],
+      openingHours: { weekdays: '6:00 AM - 10:00 PM', weekends: '8:00 AM - 8:00 PM' }
+    },
+    {
+      id: 'g-pulse-fitness',
+      name: 'Pulse Fitness & Aquatics Center',
+      description:
+        'Full-service wellness club offering fitness classes, swimming pools, and recovery zones.',
+      address: 'CMC Road, opposite Gibson School, Addis Ababa',
+      latitude: 9.02,
+      longitude: 38.765,
+      contactNumber: '+251 911 556 677',
+      website: 'https://pulsefitness.example.com',
+      imageUrl:
+        'https://images.unsplash.com/photo-1571902943202-507ec2618e8f?auto=format&fit=crop&q=80&w=500',
+      amenities: [
+        'Swimming Pool',
+        'Sauna & Steam',
+        'Yoga Studio',
+        'Group Classes',
+        'Cardio',
+        'Cafe'
+      ],
+      pricing: [
+        { period: 'Monthly', price: '2500 ETB' },
+        { period: 'Annual', price: '24000 ETB' }
+      ],
+      openingHours: { weekdays: '5:30 AM - 9:30 PM', weekends: '7:00 AM - 9:00 PM' }
+    },
+    {
+      id: 'g-vigor-crossfit',
+      name: 'Vigor CrossFit Box',
+      description: 'High-intensity functional group workout box designed to challenge your limits.',
+      address: 'Sarbet, next to Egypt Embassy, Addis Ababa',
+      latitude: 9.015,
+      longitude: 38.745,
+      contactNumber: '+251 912 334 455',
+      website: 'https://vigorcrossfit.example.com',
+      imageUrl:
+        'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=500',
+      amenities: ['CrossFit Rig', 'Olympic Lifting Platforms', 'Lockers', 'Showers', 'Protein Bar'],
+      pricing: [
+        { period: 'Monthly', price: '1800 ETB' },
+        { period: '10-Session Pass', price: '2000 ETB' }
+      ],
+      openingHours: { weekdays: '6:00 AM - 9:00 PM', weekends: '9:00 AM - 5:00 PM' }
+    }
+  ];
+
+  for (const gym of GYM_PRESETS) {
+    await prisma.gym.upsert({
+      where: { id: gym.id },
+      update: gym,
+      create: gym
+    });
+  }
+  console.info('✅ Successfully seeded gyms.');
+
+  console.info('🌱 Seeding Healthy Food Providers...');
+  const FOOD_PROVIDERS = [
+    {
+      id: 'fp-green-leaf',
+      name: 'The Green Leaf Cafe',
+      description:
+        'Vibrant whole-food cafe specializing in macro-friendly salads, grain bowls, and matcha.',
+      address: 'Bole Atlas, Behind hotel, Addis Ababa',
+      latitude: 9.03,
+      longitude: 38.755,
+      contactNumber: '+251 911 889 900',
+      website: 'https://greenleaf.example.com',
+      imageUrl:
+        'https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&q=80&w=500',
+      type: 'CAFE',
+      deliveryEnabled: true,
+      deliveryDetails:
+        'Free delivery within Bole for orders above 300 ETB. Standard fee 80 ETB elsewhere.',
+      menuHighlights: [
+        {
+          name: 'Keto Chicken Avocado Salad',
+          price: '320 ETB',
+          kcal: 450,
+          protein: 35,
+          carbs: 8,
+          fat: 28
+        },
+        {
+          name: 'Warm Quinoa & Salmon Bowl',
+          price: '480 ETB',
+          kcal: 580,
+          protein: 32,
+          carbs: 45,
+          fat: 18
+        }
+      ],
+      openingHours: { daily: '7:30 AM - 9:30 PM' }
+    },
+    {
+      id: 'fp-pure-juice',
+      name: 'Pure Juice & Salad Bar',
+      description:
+        'Quick-service healthy spot for cold-pressed juices, protein shakes, and custom wraps.',
+      address: 'Megenagna Plaza, Ground Floor, Addis Ababa',
+      latitude: 9.022,
+      longitude: 38.76,
+      contactNumber: '+251 922 445 566',
+      website: 'https://purejuice.example.com',
+      imageUrl:
+        'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&q=80&w=500',
+      type: 'JUICE_BAR',
+      deliveryEnabled: true,
+      deliveryDetails: 'Delivery available through local couriers. Operating radius 5km.',
+      menuHighlights: [
+        {
+          name: 'Green Monster Detox Juice',
+          price: '180 ETB',
+          kcal: 120,
+          protein: 2,
+          carbs: 25,
+          fat: 0
+        },
+        {
+          name: 'Elite Whey Protein Shake',
+          price: '250 ETB',
+          kcal: 320,
+          protein: 30,
+          carbs: 12,
+          fat: 4
+        }
+      ],
+      openingHours: { daily: '8:00 AM - 8:30 PM' }
+    },
+    {
+      id: 'fp-fitplate',
+      name: 'FitPlate Healthy Kitchen',
+      description:
+        'Gourmet calorie-controlled meals designed by in-house nutritionists for fitness goals.',
+      address: 'Old Airport Road, Next to Golf Club, Addis Ababa',
+      latitude: 9.01,
+      longitude: 38.74,
+      contactNumber: '+251 911 001 122',
+      website: 'https://fitplate.example.com',
+      imageUrl:
+        'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=500',
+      type: 'RESTAURANT',
+      deliveryEnabled: false,
+      deliveryDetails: 'Dine-in and takeaway only.',
+      menuHighlights: [
+        {
+          name: 'Lean Beef & Sweet Potato Plate',
+          price: '450 ETB',
+          kcal: 620,
+          protein: 45,
+          carbs: 55,
+          fat: 12
+        },
+        {
+          name: 'High-Protein Vegan Lentil Curry',
+          price: '280 ETB',
+          kcal: 410,
+          protein: 22,
+          carbs: 60,
+          fat: 8
+        }
+      ],
+      openingHours: { daily: '11:00 AM - 10:00 PM' }
+    }
+  ];
+
+  for (const fp of FOOD_PROVIDERS) {
+    await prisma.foodProvider.upsert({
+      where: { id: fp.id },
+      update: fp,
+      create: fp
+    });
+  }
+  console.info('✅ Successfully seeded food providers.');
 }
 
 main()

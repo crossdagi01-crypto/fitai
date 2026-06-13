@@ -1,10 +1,10 @@
-import PageContainer from '@/components/layout/page-container';
+import LoadingContainer from '@/components/layout/loading-container';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProfileLoading() {
   return (
-    <PageContainer>
+    <LoadingContainer>
       <div className='space-y-6 max-w-2xl'>
         {/* Header */}
         <div className='space-y-2'>
@@ -59,6 +59,6 @@ export default function ProfileLoading() {
           </CardContent>
         </Card>
       </div>
-    </PageContainer>
+    </LoadingContainer>
   );
 }

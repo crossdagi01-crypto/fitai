@@ -29,13 +29,13 @@ export async function GET(req: NextRequest) {
 
     // 3. Fetch current system plan stats (global metrics)
     const [freeCount, essentialCount, proCount, eliteCount] = await Promise.all([
-      prisma.user.count({ where: { plan: 'FREE' } }),
-      prisma.user.count({ where: { plan: 'ESSENTIAL' } }),
-      prisma.user.count({ where: { plan: 'PRO' } }),
-      prisma.user.count({ where: { plan: 'ELITE' } })
+      prisma.user.count({ where: { role: 'CLIENT', plan: 'FREE' } }),
+      prisma.user.count({ where: { role: 'CLIENT', plan: 'ESSENTIAL' } }),
+      prisma.user.count({ where: { role: 'CLIENT', plan: 'PRO' } }),
+      prisma.user.count({ where: { role: 'CLIENT', plan: 'ELITE' } })
     ]);
 
-    const mrr = essentialCount * 250 + proCount * 500 + eliteCount * 1000; // Plan pricing in ETB
+    const mrr = essentialCount * 500 + proCount * 1000 + eliteCount * 2000; // Plan pricing in ETB
     const arr = mrr * 12;
 
     // 4. Fetch local database commission aggregates within timeframe
@@ -77,11 +77,8 @@ export async function GET(req: NextRequest) {
     }
 
     // 6. Fetch database local ledger logs for Chapa within timeframe
-    const chapaTransactions = await prisma.subscriptionEvent.findMany({
-      where: {
-        provider: 'chapa',
-        ...(startDate ? { createdAt: { gte: startDate } } : {})
-      },
+    const chapaTransactions = await prisma.chapaPayment.findMany({
+      where: startDate ? { createdAt: { gte: startDate } } : {},
       orderBy: { createdAt: 'desc' },
       take: 40
     });
@@ -93,11 +90,31 @@ export async function GET(req: NextRequest) {
       select: { id: true, name: true, email: true }
     });
 
+    const subEvents = await prisma.subscriptionEvent.findMany({
+      where: {
+        userId: { in: userIds },
+        provider: 'chapa'
+      }
+    });
+
     const userMap = new Map(users.map((u) => [u.id, u]));
-    const transactionsWithUser = chapaTransactions.map((tx) => ({
-      ...tx,
-      user: userMap.get(tx.userId) || { name: 'Unknown User', email: tx.userId }
-    }));
+    const transactionsWithUser = chapaTransactions.map((tx) => {
+      const matchingEvent = subEvents.find(
+        (e) => e.externalId === tx.tx_ref || e.externalId.startsWith(`${tx.tx_ref}.`)
+      );
+
+      return {
+        id: tx.id,
+        userId: tx.userId,
+        provider: 'chapa',
+        eventType: tx.paymentType || 'subscription',
+        amount: tx.amount,
+        currency: tx.currency,
+        externalId: matchingEvent ? matchingEvent.externalId : tx.tx_ref,
+        createdAt: tx.createdAt,
+        user: userMap.get(tx.userId) || { name: 'Unknown User', email: tx.userId }
+      };
+    });
 
     // 7. Consolidate and return complete financial data payload
     return NextResponse.json({

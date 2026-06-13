@@ -52,6 +52,7 @@ import {
   IconLock,
   IconLogin,
   IconLogout,
+  IconMapPin,
   IconMessage,
   IconMinus,
   IconMoon,
@@ -116,6 +117,7 @@ export const Icons = {
   spinner: IconLoader2,
   search: IconSearch,
   settings: IconSettings,
+  mapPin: IconMapPin,
   trash: IconTrash,
 
   // Navigation / Chevrons

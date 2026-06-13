@@ -119,7 +119,20 @@ function tooManyRequests(reset: number) {
 // Routing definitions
 // ─────────────────────────────────────────────────────────────
 
-const publicRoutes = ['/', '/auth/sign-in', '/auth/sign-up', '/auth/error'];
+const publicRoutes = [
+  '/',
+  '/home',
+  '/landing',
+  '/premium-landing',
+  '/hero-landing',
+  '/about',
+  '/contact',
+  '/privacy-policy',
+  '/terms-of-service',
+  '/auth/sign-in',
+  '/auth/sign-up',
+  '/auth/error'
+];
 const adminRoutes = [
   '/dashboard/admin',
   '/dashboard/users',
@@ -220,5 +233,7 @@ export default auth(async (req) => {
 });
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|public).*)']
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|robots\\.txt|assets|mockups|leaflet|body\\.obj|next\\.svg|vercel\\.svg|shadcn-dashboard\\.png).*)'
+  ]
 };

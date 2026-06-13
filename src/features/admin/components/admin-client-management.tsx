@@ -193,6 +193,14 @@ export function AdminClientManagement({ clients }: { clients: Client[] }) {
                   </div>
 
                   <div className='flex items-center gap-2 shrink-0'>
+                    {client.role !== 'CLIENT' && (
+                      <Badge
+                        variant='outline'
+                        className='text-[10px] uppercase font-bold border-indigo-500/30 text-indigo-400 bg-indigo-500/5'
+                      >
+                        {client.role}
+                      </Badge>
+                    )}
                     <Badge className={PLAN_COLORS[client.plan] ?? ''}>{client.plan}</Badge>
                     {client.onboardingComplete ? (
                       <span className='text-[10px] text-green-600 flex items-center gap-1'>

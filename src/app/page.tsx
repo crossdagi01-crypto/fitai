@@ -1,11 +1,12 @@
-// FitLife AI Landing Page
-import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
+import { redirect } from 'next/navigation';
+import HeroLanding from './hero-landing/page';
 
-export default async function RootPage() {
+export default async function LandingPage() {
   const session = await auth();
   if (session?.user) {
-    redirect('/dashboard');
+    redirect('/dashboard/overview');
   }
-  redirect('/auth/sign-in');
+
+  return <HeroLanding />;
 }

@@ -23,6 +23,7 @@ export function StepAccount({ data, onUpdate }: StepProps) {
           id='onboarding-name'
           type='text'
           placeholder='e.g. Alex'
+          aria-label='Your first name'
           value={data.name}
           onChange={(e) => onUpdate({ name: e.target.value })}
           className='border-input bg-background w-full rounded-lg border px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#4F8EF7]'

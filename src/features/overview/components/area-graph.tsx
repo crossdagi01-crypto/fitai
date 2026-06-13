@@ -9,20 +9,7 @@ import {
 } from '@/components/ui/chart';
 import { TrendingUp } from 'lucide-react';
 
-const defaultData = [
-  { month: 'Jan', premium: 342, free: 245 },
-  { month: 'Feb', premium: 876, free: 654 },
-  { month: 'Mar', premium: 512, free: 387 },
-  { month: 'Apr', premium: 629, free: 521 },
-  { month: 'May', premium: 458, free: 412 },
-  { month: 'Jun', premium: 781, free: 598 },
-  { month: 'Jul', premium: 394, free: 312 },
-  { month: 'Aug', premium: 925, free: 743 },
-  { month: 'Sep', premium: 647, free: 489 },
-  { month: 'Oct', premium: 532, free: 476 },
-  { month: 'Nov', premium: 803, free: 687 },
-  { month: 'Dec', premium: 271, free: 198 }
-];
+const defaultData: { month: string; premium: number; free: number }[] = [];
 
 const chartConfig = {
   premium: { label: 'Premium', color: 'var(--chart-1)' },
@@ -41,8 +28,8 @@ export function AreaGraph({
   timeframeLabel?: string;
 }) {
   const total = data.reduce((s, d) => s + d.premium + d.free, 0);
-  const latestMonth = data[data.length - 1];
-  const prevMonth = data[data.length - 2];
+  const latestMonth = data.length > 0 ? data[data.length - 1] : { premium: 0, free: 0 };
+  const prevMonth = data.length > 1 ? data[data.length - 2] : null;
   const delta = prevMonth
     ? ((latestMonth.premium + latestMonth.free - (prevMonth.premium + prevMonth.free)) /
         Math.max(prevMonth.premium + prevMonth.free, 1)) *

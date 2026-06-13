@@ -185,7 +185,7 @@ export function AdvancedTrainingFeatures() {
 
                     return (
                       <motion.div
-                        key={rec.category}
+                        key={`${rec.category}-${i}`}
                         initial={{ opacity: 0, x: -8 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.05 }}
@@ -251,8 +251,12 @@ export function AdvancedTrainingFeatures() {
                                       Recommendations:
                                     </p>
                                     <div className='flex flex-wrap gap-1'>
-                                      {actionItems.map((item) => (
-                                        <Badge key={item} variant='secondary' className='text-xs'>
+                                      {actionItems.map((item, idx) => (
+                                        <Badge
+                                          key={`${item}-${idx}`}
+                                          variant='secondary'
+                                          className='text-xs'
+                                        >
                                           {item}
                                         </Badge>
                                       ))}

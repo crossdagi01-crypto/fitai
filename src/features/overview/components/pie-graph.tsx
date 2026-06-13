@@ -10,10 +10,10 @@ import {
 import { Target } from 'lucide-react';
 
 const defaultData = [
-  { goal: 'Muscle Gain', count: 275, fill: 'var(--chart-1)' },
-  { goal: 'Weight Loss', count: 200, fill: 'var(--chart-2)' },
-  { goal: 'Healthy / Fit', count: 187, fill: 'var(--chart-3)' },
-  { goal: 'Weight Gain', count: 173, fill: 'var(--chart-4)' }
+  { goal: 'Muscle Gain', count: 0, fill: 'var(--chart-1)' },
+  { goal: 'Weight Loss', count: 0, fill: 'var(--chart-2)' },
+  { goal: 'Healthy / Fit', count: 0, fill: 'var(--chart-3)' },
+  { goal: 'Weight Gain', count: 0, fill: 'var(--chart-4)' }
 ];
 
 const chartConfig = {
@@ -25,11 +25,14 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export function PieGraph({
-  data = defaultData
+  data = defaultData,
+  totalUsers
 }: {
   data?: { goal: string; count: number; fill: string }[];
+  totalUsers?: number;
 }) {
-  const total = data.reduce((sum, item) => sum + item.count, 0);
+  const profileTotal = data.reduce((sum, item) => sum + item.count, 0);
+  const total = totalUsers ?? profileTotal;
 
   // Map database categories to dynamic display keys
   const getGoalColor = (goal: string) => {

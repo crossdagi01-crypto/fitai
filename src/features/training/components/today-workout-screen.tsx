@@ -247,7 +247,7 @@ export default function TodayWorkoutScreen({ session }: Props) {
                       >
                         <div className='min-w-0'>
                           <p className='font-black truncate text-white'>
-                            {rec.exerciseId || 'Exercise'}
+                            {rec.exerciseName || rec.exerciseId || 'Exercise'}
                           </p>
                           <p className='text-[9px] text-muted-foreground mt-0.5 font-semibold leading-relaxed'>
                             {rec.reason}

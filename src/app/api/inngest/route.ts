@@ -11,11 +11,18 @@
 import { serve } from 'inngest/next';
 import { inngest } from '@/lib/inngest/client';
 import { generatePlanJob } from '@/lib/inngest/functions/generate-plan';
+import { reconcilePayoutsCron } from '@/lib/inngest/functions/reconcile-payouts';
+import { emailWelcome } from '@/lib/inngest/functions/email-welcome';
+import { emailStreakWarning } from '@/lib/inngest/functions/email-streak-warning';
+import { emailWeeklySummary } from '@/lib/inngest/functions/email-weekly-summary';
 
 export const { GET, POST, PUT } = serve({
   client: inngest,
   functions: [
-    generatePlanJob
-    // Register additional functions here as you add them
+    generatePlanJob,
+    reconcilePayoutsCron,
+    emailWelcome,
+    emailStreakWarning,
+    emailWeeklySummary
   ]
 });

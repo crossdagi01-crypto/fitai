@@ -65,7 +65,7 @@ async function getPlansData(userId: string) {
 export default async function UnifiedPlansPage() {
   const session = await auth();
   if (!session?.user?.id) {
-    redirect('/auth/signin');
+    redirect('/auth/sign-in');
   }
 
   const data = await getPlansData(session.user.id);

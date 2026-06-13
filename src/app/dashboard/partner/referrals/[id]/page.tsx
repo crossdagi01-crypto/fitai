@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
@@ -45,7 +46,8 @@ export default async function ReferralDetailPage({ params }: Props) {
     where: { userId: session.user.id }
   });
 
-  if (session.user.role !== 'PARTNER' && !(session.user.role === 'ADMIN' && partner)) {
+  const isPartner = partner || session.user.role === 'PARTNER' || session.user.role === 'ADMIN';
+  if (!isPartner) {
     redirect('/dashboard/overview');
   }
 

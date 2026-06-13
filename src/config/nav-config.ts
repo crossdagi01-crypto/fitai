@@ -38,6 +38,11 @@ export const navGroups: NavGroup[] = [
             icon: 'product'
           },
           {
+            title: 'Cafe Finder',
+            url: '/dashboard/finder?type=cafe',
+            icon: 'product'
+          },
+          {
             title: 'Shopping List',
             url: '/dashboard/meals/shopping',
             icon: 'product'
@@ -62,11 +67,32 @@ export const navGroups: NavGroup[] = [
             icon: 'kanban'
           },
           {
+            title: 'Gym Finder',
+            url: '/dashboard/finder?type=gym',
+            icon: 'kanban'
+          },
+          {
             title: 'Gym Browser',
             url: '/dashboard/training/exercises',
             icon: 'kanban'
           }
         ]
+      },
+      {
+        title: 'Gym Finder',
+        url: '/dashboard/finder?type=gym',
+        icon: 'activity',
+        isActive: false,
+        shortcut: ['g', 'f'],
+        items: []
+      },
+      {
+        title: 'Cafe Finder',
+        url: '/dashboard/finder?type=cafe',
+        icon: 'pizza',
+        isActive: false,
+        shortcut: ['c', 'f'],
+        items: []
       },
       {
         title: 'Progress',
@@ -161,6 +187,16 @@ export const navGroups: NavGroup[] = [
             icon: 'kanban'
           },
           {
+            title: 'Locations Directory',
+            url: '/dashboard/admin/locations',
+            icon: 'workspace'
+          },
+          {
+            title: 'Trainer Management',
+            url: '/dashboard/admin/trainers',
+            icon: 'user'
+          },
+          {
             title: 'Audit Log',
             url: '/dashboard/admin/audit-logs',
             icon: 'account'
@@ -210,6 +246,28 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
+    label: 'Coach',
+    items: [
+      {
+        title: 'Coach Dashboard',
+        url: '/dashboard/coach-portal',
+        icon: 'user',
+        isActive: false
+      }
+    ]
+  },
+  {
+    label: 'Gym & Cafe',
+    items: [
+      {
+        title: 'Partner Portal',
+        url: '/dashboard/partner-portal',
+        icon: 'workspace',
+        isActive: false
+      }
+    ]
+  },
+  {
     label: '',
     items: [
       {
@@ -246,6 +304,11 @@ export const navGroups: NavGroup[] = [
             title: 'Wallet',
             url: '/dashboard/wallet',
             icon: 'billing'
+          },
+          {
+            title: 'My Plans',
+            url: '/dashboard/plans',
+            icon: 'sparkles'
           }
         ]
       }

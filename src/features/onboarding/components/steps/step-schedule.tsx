@@ -58,6 +58,7 @@ export function StepSchedule({ data, onUpdate }: StepProps) {
           min={1}
           max={7}
           step={1}
+          aria-label='Training days per week'
           value={data.trainingDaysPerWeek}
           onChange={(e) => onUpdate({ trainingDaysPerWeek: Number(e.target.value) })}
           className='w-full accent-[#4F8EF7]'
@@ -144,9 +145,9 @@ export function StepSchedule({ data, onUpdate }: StepProps) {
             <button
               key={eq}
               type='button'
-              onClick={() => onUpdate({ equipment: toggleArray(data.equipment, eq) })}
+              onClick={() => onUpdate({ equipment: toggleArray(data.equipment || [], eq) })}
               className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
-                data.equipment.includes(eq)
+                (data.equipment || []).includes(eq)
                   ? 'border-[#4F8EF7] bg-[#4F8EF7] text-white'
                   : 'border-border hover:border-muted-foreground'
               }`}

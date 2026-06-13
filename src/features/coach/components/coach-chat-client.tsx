@@ -23,10 +23,23 @@ import {
   Info,
   PlayCircle,
   Loader2,
-  ArrowRight
+  ArrowRight,
+  Star
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter
+} from '@/components/ui/dialog';
 
 interface ChatMessage {
   id: string;
@@ -785,14 +798,105 @@ export function CoachChatClient({
   const [selectedCoach, setSelectedCoach] = useState(assignedCoachId);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
+
+  // Rating states
+  const [rateModalOpen, setRateModalOpen] = useState(false);
+  const [coachRating, setCoachRating] = useState<number>(5);
+  const [hoverRating, setHoverRating] = useState<number | null>(null);
+  const [coachComment, setCoachComment] = useState('');
+  const [submittingRating, setSubmittingRating] = useState(false);
+
+  async function handleSubmitCoachRating(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmittingRating(true);
+    try {
+      const actualCoachId = selectedCoach.replace('human-', '');
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rating: coachRating,
+          comment: coachComment.trim() || undefined,
+          coachId: actualCoachId
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to submit rating');
+
+      toast.success('🎉 Coach rated successfully!');
+      setRateModalOpen(false);
+      setCoachComment('');
+
+      // Refresh list
+      const listRes = await fetch('/api/coach/list');
+      const listData = await listRes.json();
+      if (listData.coaches) {
+        setHumanCoaches(listData.coaches);
+        const assigned = listData.coaches.find((c: any) => c.id === assignedCoachId);
+        if (assigned) {
+          setAssignedHumanCoach(assigned);
+        }
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error rating coach');
+    } finally {
+      setSubmittingRating(false);
+    }
+  }
   const [loading, setLoading] = useState(false);
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const coach = COACHES.find((c) => c.id === selectedCoach) ?? COACHES[0];
+  const [humanCoaches, setHumanCoaches] = useState<any[]>([]);
+  const [assignedHumanCoach, setAssignedHumanCoach] = useState<any | null>(null);
 
+  // Load human coaches and assignment status
   useEffect(() => {
+    fetch('/api/coach/list')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.coaches) {
+          setHumanCoaches(data.coaches);
+          const assigned = data.coaches.find((c: any) => c.id === assignedCoachId);
+          if (assigned) {
+            setAssignedHumanCoach(assigned);
+            if (selectedCoach === assignedCoachId) {
+              setSelectedCoach(`human-${assigned.id}`);
+            }
+          }
+        }
+      })
+      .catch((err) => console.error('Error fetching coaches:', err));
+  }, [assignedCoachId, selectedCoach]);
+
+  const isHumanChatSelected =
+    selectedCoach.startsWith('human-') && selectedCoach !== 'human-direct';
+
+  const coach = isHumanChatSelected
+    ? {
+        id: selectedCoach,
+        name: assignedHumanCoach ? assignedHumanCoach.name : 'Direct Coach',
+        Icon: CustomIcons.Coach,
+        title: 'Personal Trainer & Coach',
+        color: 'from-emerald-500 via-teal-500 to-indigo-500'
+      }
+    : selectedCoach === 'human-direct'
+      ? {
+          id: 'human-direct',
+          name: 'Direct Coach',
+          Icon: CustomIcons.Coach,
+          title: 'Personal Trainer & Coach',
+          color: 'from-emerald-500 via-teal-500 to-indigo-500'
+        }
+      : (COACHES.find((c) => c.id === selectedCoach) ?? COACHES[0]);
+
+  // AI coach greeting loader
+  useEffect(() => {
+    const isHuman = selectedCoach !== 'coach-sarah' && selectedCoach !== 'coach-james';
+    if (isHuman) return;
+
     let greetingText = `Hi ${session?.user?.name?.split(' ')[0] ?? 'there'}! 👋 I'm ${coach.name}, your ${coach.title.toLowerCase()}. What can I help you with today?`;
 
     if (!hasActiveProgram) {
@@ -811,8 +915,37 @@ export function CoachChatClient({
       timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     };
     setMessages([greeting]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCoach, hasActiveProgram]);
+  }, [selectedCoach, hasActiveProgram, coach.name, coach.title, session?.user?.name]);
+
+  // Fetch human direct messages & poll
+  useEffect(() => {
+    if (!isHumanChatSelected) return;
+
+    const fetchMessages = async () => {
+      try {
+        const res = await fetch(`/api/coach/chat/messages?clientId=${selectedCoach}`);
+        const data = await res.json();
+        if (data.messages) {
+          const formatted = data.messages.map((m: any) => ({
+            id: m.id,
+            role: m.senderId === session?.user?.id ? 'user' : 'coach',
+            text: m.text,
+            timestamp: new Date(m.createdAt).toLocaleTimeString('en-US', {
+              hour: '2-digit',
+              minute: '2-digit'
+            })
+          }));
+          setMessages(formatted);
+        }
+      } catch (err) {
+        console.error('Error fetching direct messages:', err);
+      }
+    };
+
+    fetchMessages();
+    const interval = setInterval(fetchMessages, 4000);
+    return () => clearInterval(interval);
+  }, [selectedCoach, isHumanChatSelected, session?.user?.id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -833,21 +966,31 @@ export function CoachChatClient({
     setLoading(true);
 
     try {
-      const res = await fetch('/api/coach/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: msg, coachId: selectedCoach })
-      });
-      const data = await res.json();
+      if (isHumanChatSelected) {
+        const actualCoachId = selectedCoach.replace('human-', '');
+        const res = await fetch('/api/coach/chat/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receiverId: actualCoachId, text: msg })
+        });
+        if (!res.ok) throw new Error('Send failed');
+      } else {
+        const res = await fetch('/api/coach/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg, coachId: selectedCoach })
+        });
+        const data = await res.json();
 
-      const coachMsg: ChatMessage = {
-        id: `c-${Date.now()}`,
-        role: 'coach',
-        coachId: selectedCoach,
-        text: data.reply ?? "I'm having trouble right now. Please try again!",
-        timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages((prev) => [...prev, coachMsg]);
+        const coachMsg: ChatMessage = {
+          id: `c-${Date.now()}`,
+          role: 'coach',
+          coachId: selectedCoach,
+          text: data.reply ?? "I'm having trouble right now. Please try again!",
+          timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        };
+        setMessages((prev) => [...prev, coachMsg]);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -861,6 +1004,30 @@ export function CoachChatClient({
     } finally {
       setLoading(false);
       inputRef.current?.focus();
+    }
+  }
+
+  async function handleAssignCoach(coachId: string) {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/coach/assign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coachId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const assigned = humanCoaches.find((c) => c.id === coachId);
+        setAssignedHumanCoach(assigned);
+        setSelectedCoach(`human-${coachId}`);
+        toast.success(`🎉 Subscribed to Coach ${assigned.name}!`);
+      } else {
+        toast.error('Failed to subscribe.');
+      }
+    } catch {
+      toast.error('Failed to assign coach.');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -888,14 +1055,23 @@ export function CoachChatClient({
     setMessages((prev) => [...prev, systemMsg]);
   };
 
+  const tabCoaches = [
+    ...COACHES,
+    {
+      id: assignedHumanCoach ? `human-${assignedHumanCoach.id}` : 'human-direct',
+      name: assignedHumanCoach ? `Coach ${assignedHumanCoach.name.split(' ')[0]}` : 'Direct Coach',
+      Icon: CustomIcons.Coach || Bot,
+      color: 'from-emerald-500 via-teal-500 to-indigo-500'
+    }
+  ];
+
   return (
     <div className='flex h-[calc(100dvh-5.5rem)] flex-col gap-3 px-4 pb-4 md:px-6 w-full'>
-      {/* Coach selector & AI launcher */}
       <div className='flex gap-2 items-center overflow-x-auto pb-1.5 pt-1.5 shrink-0 scrollbar-none justify-between'>
         <div className='flex gap-2'>
-          {COACHES.map((c) => (
+          {tabCoaches.map((c, index) => (
             <button
-              key={c.id}
+              key={`${c.id}-${c.name}-${index}`}
               onClick={() => setSelectedCoach(c.id)}
               className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap ${
                 selectedCoach === c.id
@@ -911,7 +1087,6 @@ export function CoachChatClient({
           ))}
         </div>
 
-        {/* ⚡ AI GENERATOR TRIGGER */}
         <button
           onClick={() => setIsGeneratorOpen(true)}
           className='flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-black shadow-md shadow-orange-500/10 transition-all duration-200 shrink-0 scale-[1.02] active:scale-[0.98]'
@@ -921,9 +1096,7 @@ export function CoachChatClient({
         </button>
       </div>
 
-      {/* Chat area */}
       <div className='flex flex-1 flex-col overflow-hidden p-0 min-h-0 border border-border/40 bg-card/60 backdrop-blur-sm rounded-2xl shadow-xs w-full relative'>
-        {/* Header */}
         <div
           className={`flex items-center gap-3 border-b border-border/10 bg-gradient-to-r ${coach.color} bg-opacity-5 dark:bg-opacity-10 px-4 py-3 shrink-0`}
         >
@@ -937,14 +1110,29 @@ export function CoachChatClient({
             <div className='flex items-center gap-1.5'>
               <span className='h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500' />
               <p className='text-[10px] font-semibold text-muted-foreground/80'>
-                {coach.title} · Online
+                {coach.title || 'Personal Trainer & Coach'} · Online
               </p>
             </div>
           </div>
+          {isHumanChatSelected && (
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => {
+                const actualCoachId = selectedCoach.replace('human-', '');
+                const current = humanCoaches.find((hc) => hc.id === actualCoachId);
+                setCoachRating(current?.averageRating ? Math.round(current.averageRating) : 5);
+                setRateModalOpen(true);
+              }}
+              className='text-xs h-8 rounded-xl border-border gap-1 bg-background/50 hover:bg-background/80 ml-auto flex items-center'
+            >
+              <Star className='h-3 w-3 fill-amber-500 text-amber-500 shrink-0' />
+              <span>Rate Coach</span>
+            </Button>
+          )}
         </div>
 
-        {/* No active program banner alert */}
-        {!hasActiveProgram && (
+        {!hasActiveProgram && !isHumanChatSelected && selectedCoach !== 'human-direct' && (
           <div className='bg-amber-500/10 border-b border-amber-500/20 px-4 py-3 shrink-0 flex items-center justify-between gap-3 text-xs'>
             <div className='flex items-center gap-2'>
               <Bot className='h-4 w-4 text-amber-500 shrink-0' />
@@ -964,115 +1152,245 @@ export function CoachChatClient({
           </div>
         )}
 
-        {/* Messages */}
-        <div className='flex-1 overflow-y-auto p-4 space-y-4 min-h-0 scrollbar-thin'>
-          <AnimatePresence initial={false}>
-            {messages.map((msg) => (
-              <motion.div
-                key={msg.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                className={`flex items-end gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
-              >
-                {msg.role === 'coach' && (
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br ${coach.color} text-sm text-white shrink-0`}
-                  >
-                    <coach.Icon size={16} className='text-white' />
-                  </div>
-                )}
+        {selectedCoach === 'human-direct' ? (
+          <div className='flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center text-center gap-6'>
+            <div className='max-w-md space-y-2'>
+              <h3 className='text-lg font-bold'>Subscribe to a Certified Coach</h3>
+              <p className='text-xs text-muted-foreground'>
+                Get personalized monthly coaching from one of our professional trainers. They will
+                design workout programs, review check-ins, and chat directly with you.
+              </p>
+            </div>
+            <div className='grid gap-4 sm:grid-cols-2 max-w-2xl w-full'>
+              {humanCoaches.map((c) => (
                 <div
-                  className={`max-w-[85%] space-y-1 ${msg.role === 'user' ? 'items-end' : 'items-start'} flex flex-col w-full`}
+                  key={c.id}
+                  className='p-4 rounded-2xl border border-border bg-card/45 flex flex-col justify-between gap-4 text-left'
                 >
-                  <div
-                    className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                      msg.role === 'user'
-                        ? 'rounded-br-sm bg-primary text-primary-foreground shadow-2xs font-medium'
-                        : 'rounded-bl-sm bg-muted/80 border border-border/20 text-foreground'
-                    }`}
-                  >
-                    {msg.text}
+                  <div className='flex items-center gap-3'>
+                    <Avatar className='h-10 w-10'>
+                      <AvatarImage src={c.image} />
+                      <AvatarFallback className='bg-primary/20 text-primary font-bold'>
+                        {c.name?.charAt(0)?.toUpperCase() ?? 'C'}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <h4 className='font-bold text-sm'>{c.name}</h4>
+                      <p className='text-[10px] text-muted-foreground'>{c.email}</p>
+                      <div className='flex items-center gap-1 mt-1 text-amber-500 text-[10px] font-bold'>
+                        <Star className='h-3 w-3 fill-amber-500 text-amber-500 shrink-0' />
+                        <span>
+                          {c.averageRating ?? '5.0'} ({c.totalReviews ?? 0})
+                        </span>
+                      </div>
+                    </div>
                   </div>
-
-                  {/* Render Visual Planner Inline if custom planData exists */}
-                  {msg.planData && <InteractivePlanRenderer plan={msg.planData} />}
-
-                  <p className='text-[9px] font-semibold text-muted-foreground/70 px-1 tabular-nums'>
-                    {msg.timestamp}
-                  </p>
+                  <div className='pt-2 border-t border-border/40 flex items-center justify-between'>
+                    <span className='text-xs font-bold text-emerald-500'>
+                      {c.monthlyPrice ? c.monthlyPrice.toLocaleString() : '1,500'} ETB / month
+                    </span>
+                    <Button
+                      size='sm'
+                      onClick={() => handleAssignCoach(c.id)}
+                      disabled={loading}
+                      className='text-xs h-8'
+                    >
+                      Hire Trainer
+                    </Button>
+                  </div>
                 </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-          {loading && <TypingIndicator coachColor={coach.color} />}
-          <div ref={bottomRef} />
-        </div>
-
-        {/* Quick prompts */}
-        {messages.length <= 1 && (
-          <div className='flex gap-2 flex-wrap px-4 pb-3.5 shrink-0'>
-            {/* Custom generator quick launch */}
-            <button
-              onClick={() => setIsGeneratorOpen(true)}
-              className='rounded-full border border-orange-500/40 bg-orange-500/5 hover:bg-orange-500/10 text-orange-500 px-3.5 py-1.5 text-[11px] font-black tracking-tight transition-colors duration-200 flex items-center gap-1 shadow-2xs'
-            >
-              <Sparkles size={11} className='fill-orange-500 stroke-orange-500' />
-              <span>⚡ Generate Personalized Plan</span>
-            </button>
-
-            {QUICK_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                onClick={() => handleSend(prompt)}
-                className='rounded-full border border-border/60 bg-background/50 hover:bg-muted/80 text-foreground px-3.5 py-1.5 text-[11px] font-semibold tracking-tight transition-colors duration-200'
-              >
-                {prompt}
-              </button>
-            ))}
+              ))}
+              {humanCoaches.length === 0 && (
+                <p className='col-span-2 text-xs text-muted-foreground py-10'>
+                  No coaches currently available. Check back soon!
+                </p>
+              )}
+            </div>
           </div>
+        ) : (
+          <>
+            <div className='flex-1 overflow-y-auto p-4 space-y-4 min-h-0 scrollbar-thin'>
+              <AnimatePresence initial={false}>
+                {messages.map((msg) => (
+                  <motion.div
+                    key={msg.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className={`flex items-end gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
+                  >
+                    {msg.role === 'coach' && (
+                      <div
+                        className={`flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br ${coach.color} text-sm text-white shrink-0`}
+                      >
+                        <coach.Icon size={16} className='text-white' />
+                      </div>
+                    )}
+                    <div
+                      className={`max-w-[85%] space-y-1 ${msg.role === 'user' ? 'items-end' : 'items-start'} flex flex-col w-full`}
+                    >
+                      <div
+                        className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                          msg.role === 'user'
+                            ? 'rounded-br-sm bg-primary text-primary-foreground shadow-2xs font-medium'
+                            : 'rounded-bl-sm bg-muted/80 border border-border/20 text-foreground'
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
+
+                      {msg.planData && <InteractivePlanRenderer plan={msg.planData} />}
+
+                      <p className='text-[9px] font-semibold text-muted-foreground/70 px-1 tabular-nums'>
+                        {msg.timestamp}
+                      </p>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+              {loading && <TypingIndicator coachColor={coach.color} />}
+              <div ref={bottomRef} />
+            </div>
+
+            {messages.length <= 1 && !isHumanChatSelected && (
+              <div className='flex gap-2 flex-wrap px-4 pb-3.5 shrink-0'>
+                <button
+                  onClick={() => setIsGeneratorOpen(true)}
+                  className='rounded-full border border-orange-500/40 bg-orange-500/5 hover:bg-orange-500/10 text-orange-500 px-3.5 py-1.5 text-[11px] font-black tracking-tight transition-colors duration-200 flex items-center gap-1 shadow-2xs'
+                >
+                  <Sparkles size={11} className='fill-orange-500 stroke-orange-500' />
+                  <span>⚡ Generate Personalized Plan</span>
+                </button>
+
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    onClick={() => handleSend(prompt)}
+                    className='rounded-full border border-border/60 bg-background/50 hover:bg-muted/80 text-foreground px-3.5 py-1.5 text-[11px] font-semibold tracking-tight transition-colors duration-200'
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className='border-t border-border/10 p-3 shrink-0 bg-background/40'>
+              <div className='flex items-end gap-2 rounded-xl border border-border/50 bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary/50 transition-all duration-200'>
+                <textarea
+                  ref={inputRef}
+                  rows={1}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={`Message ${coach.name.split(' ')[0]}...`}
+                  className='flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground/60 max-h-32 text-foreground'
+                  style={{ height: 'auto' }}
+                  onInput={(e) => {
+                    const t = e.target as HTMLTextAreaElement;
+                    t.style.height = 'auto';
+                    t.style.height = `${t.scrollHeight}px`;
+                  }}
+                />
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => handleSend()}
+                  disabled={!input.trim() || loading}
+                  className='flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-40 transition-all duration-200 shrink-0 shadow-2xs hover:bg-primary/95'
+                >
+                  <Send size={13} className='text-primary-foreground' />
+                </motion.button>
+              </div>
+              {!isHumanChatSelected && (
+                <div className='mt-2 flex items-center justify-center gap-1 text-[10px] text-muted-foreground/80 font-medium'>
+                  <ShieldAlert size={11} className='text-muted-foreground/70' />
+                  <span>AI coaches are not a substitute for medical advice</span>
+                </div>
+              )}
+            </div>
+          </>
         )}
-
-        {/* Input */}
-        <div className='border-t border-border/10 p-3 shrink-0 bg-background/40'>
-          <div className='flex items-end gap-2 rounded-xl border border-border/50 bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary/50 transition-all duration-200'>
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={`Message ${coach.name.split(' ')[0]}...`}
-              className='flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground/60 max-h-32 text-foreground'
-              style={{ height: 'auto' }}
-              onInput={(e) => {
-                const t = e.target as HTMLTextAreaElement;
-                t.style.height = 'auto';
-                t.style.height = `${t.scrollHeight}px`;
-              }}
-            />
-            <motion.button
-              whileTap={{ scale: 0.95 }}
-              onClick={() => handleSend()}
-              disabled={!input.trim() || loading}
-              className='flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-40 transition-all duration-200 shrink-0 shadow-2xs hover:bg-primary/95'
-            >
-              <Send size={13} className='text-primary-foreground' />
-            </motion.button>
-          </div>
-          <div className='mt-2 flex items-center justify-center gap-1 text-[10px] text-muted-foreground/80 font-medium'>
-            <ShieldAlert size={11} className='text-muted-foreground/70' />
-            <span>AI coaches are not a substitute for medical advice</span>
-          </div>
-        </div>
       </div>
 
-      {/* PLAN GENERATOR MODAL */}
       <PlanGeneratorModal
         isOpen={isGeneratorOpen}
         onClose={() => setIsGeneratorOpen(false)}
         onGenerated={handlePlanGenerated}
       />
+
+      <Dialog open={rateModalOpen} onOpenChange={setRateModalOpen}>
+        <DialogContent className='max-w-md bg-card border border-border text-foreground'>
+          <DialogHeader>
+            <DialogTitle className='text-lg font-bold text-primary flex items-center gap-1.5'>
+              <Star className='h-5 w-5 fill-amber-500 text-amber-500 shrink-0' />
+              Rate Coach {coach.name}
+            </DialogTitle>
+            <DialogDescription className='text-xs text-muted-foreground mt-1'>
+              Provide feedback and rate your personal trainer. Your rating helps maintain service
+              quality.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitCoachRating} className='space-y-4 pt-3'>
+            <div className='space-y-2'>
+              <Label className='text-xs font-semibold'>Your Rating</Label>
+              <div className='flex items-center gap-1.5'>
+                {Array.from({ length: 5 }).map((_, i) => {
+                  const starValue = i + 1;
+                  const active =
+                    hoverRating !== null ? starValue <= hoverRating : starValue <= coachRating;
+                  return (
+                    <button
+                      key={i}
+                      type='button'
+                      onClick={() => setCoachRating(starValue)}
+                      onMouseEnter={() => setHoverRating(starValue)}
+                      onMouseLeave={() => setHoverRating(null)}
+                      className='text-amber-500 transition-transform hover:scale-110 focus:outline-hidden cursor-pointer'
+                    >
+                      {active ? (
+                        <Star className='h-7 w-7 fill-amber-500 text-amber-500' />
+                      ) : (
+                        <Star className='h-7 w-7 text-muted-foreground/30' />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className='space-y-1.5'>
+              <Label htmlFor='coach-comment' className='text-xs font-semibold'>
+                Comments
+              </Label>
+              <Textarea
+                id='coach-comment'
+                rows={3}
+                value={coachComment}
+                onChange={(e) => setCoachComment(e.target.value)}
+                placeholder='Share your experience working with this coach...'
+                className='bg-background border-border text-xs rounded-xl'
+              />
+            </div>
+
+            <DialogFooter className='pt-2'>
+              <Button
+                type='button'
+                variant='ghost'
+                onClick={() => setRateModalOpen(false)}
+                className='text-xs rounded-xl h-8'
+              >
+                Cancel
+              </Button>
+              <Button
+                type='submit'
+                disabled={submittingRating}
+                className='bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs h-8 px-4'
+              >
+                {submittingRating ? 'Saving...' : 'Save Review'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

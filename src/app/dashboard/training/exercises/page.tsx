@@ -96,7 +96,8 @@ export default async function GymBrowserPage() {
         slug: ex.name.toLowerCase().replace(/\s+/g, '-'),
         externalId: `seeded-${i}`,
         type: ex.type as any,
-        category: ex.category as any,
+        category: ex.category.toUpperCase() as any,
+        difficulty: ex.difficulty as any,
         primaryMuscles: ex.primaryMuscles,
         secondaryMuscles: ex.secondaryMuscles,
         equipment: ex.equipment as any,
@@ -109,9 +110,10 @@ export default async function GymBrowserPage() {
     });
   }
 
-  // Fetch all exercises from DB
+  // Fetch all exercises from DB (limit to 250 to avoid serialization and browser timeouts)
   const dbExercises = await prisma.exercise.findMany({
-    orderBy: { name: 'asc' }
+    orderBy: { name: 'asc' },
+    take: 250
   });
 
   const exercises = dbExercises.map((e) => ({
@@ -121,12 +123,14 @@ export default async function GymBrowserPage() {
       ? e.category.charAt(0).toUpperCase() + e.category.slice(1).toLowerCase()
       : 'Compound',
     type: e.type ?? 'STRENGTH',
-    primaryMuscles: e.primaryMuscles,
-    secondaryMuscles: e.secondaryMuscles,
-    equipment: e.equipment.map((eq) => eq.charAt(0).toUpperCase() + eq.slice(1).toLowerCase()),
+    primaryMuscles: e.primaryMuscles || [],
+    secondaryMuscles: e.secondaryMuscles || [],
+    equipment: (e.equipment || []).map(
+      (eq) => eq.charAt(0).toUpperCase() + eq.slice(1).toLowerCase()
+    ),
     difficulty: e.difficulty ?? 'INTERMEDIATE',
-    steps: e.steps,
-    tips: e.tips,
+    steps: e.steps || [],
+    tips: e.tips || [],
     gifUrl: e.gifUrl ?? null,
     imageUrl: e.imageUrl ?? null,
     videoUrl: e.videoUrl ?? null

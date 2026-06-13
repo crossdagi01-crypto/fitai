@@ -19,18 +19,31 @@ export function PWAInstaller() {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    // 1. Service Worker Registration
+    // 1. Service Worker handling
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').then(
-          (registration) => {
-            console.log('ServiceWorker registration successful with scope: ', registration.scope);
-          },
-          (err) => {
-            console.error('ServiceWorker registration failed: ', err);
-          }
-        );
-      });
+      if (process.env.NODE_ENV === 'production') {
+        // Production: register the network-first service worker.
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then(
+            (registration) => {
+              console.log('ServiceWorker registration successful with scope: ', registration.scope);
+            },
+            (err) => {
+              console.error('ServiceWorker registration failed: ', err);
+            }
+          );
+        });
+      } else {
+        // Development: a previously-registered SW caches stale HTML that points
+        // at deleted /_next chunks, breaking hydration (frozen page, no
+        // animations). Actively unregister it and purge caches so dev is clean.
+        navigator.serviceWorker.getRegistrations().then((registrations) => {
+          registrations.forEach((registration) => registration.unregister());
+        });
+        if (typeof caches !== 'undefined') {
+          caches.keys().then((keys) => keys.forEach((key) => caches.delete(key)));
+        }
+      }
     }
 
     // 2. Detect PWA installation state

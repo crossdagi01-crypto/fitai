@@ -1,6 +1,7 @@
-const CACHE_NAME = 'fitlife-ai-cache-v1';
+// Bumped to v2 to invalidate the old stale-while-revalidate cache that
+// served outdated HTML pointing at deleted /_next/ chunks (broke hydration).
+const CACHE_NAME = 'fitlife-ai-cache-v2';
 const STATIC_ASSETS = [
-  '/',
   '/manifest.json',
   '/favicon.ico',
   '/assets/icon-192.png',
@@ -49,24 +50,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // ── HTML document navigations: ALWAYS network-first ──────────────
+  // Never serve a cached HTML document while online. A stale document
+  // references old /_next/static/chunks/[hash].js files that no longer
+  // exist after a rebuild, which makes hydration fail ("module factory
+  // is not available") and leaves the page frozen with no client JS.
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.match('/') || caches.match(request)));
+    return;
+  }
+
+  // ── Static assets: cache-first (safe — these are explicit, stable) ─
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Fetch new version in background to update cache (stale-while-revalidate)
-        fetch(request)
-          .then((networkResponse) => {
-            if (networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(request, networkResponse);
-              });
-            }
-          })
-          .catch(() => {
-            /* ignore background fetch errors */
-          });
-
-        return cachedResponse;
-      }
+      if (cachedResponse) return cachedResponse;
 
       return fetch(request)
         .then((networkResponse) => {
@@ -80,8 +77,7 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          // Offline fallback
-          return caches.match('/');
+          return new Response('Network error', { status: 408, statusText: 'Network Error' });
         });
     })
   );

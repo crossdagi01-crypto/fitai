@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { AreaGraph } from '@/features/overview/components/area-graph';
 import {
-  aggregateTimeframeData,
+  aggregateSignupData,
   getStartDateForTimeframe
 } from '@/features/overview/utils/timeframe-aggregator';
 
@@ -15,18 +15,20 @@ export default async function AreaStats({
 
   const startDate = getStartDateForTimeframe(timeframe);
 
+  // Fetch ALL users to show real signup volume
   const users = await prisma.user.findMany({
     where: {
-      role: 'CLIENT',
+      deletedAt: null,
       createdAt: { gte: startDate }
     },
     select: {
       plan: true,
+      role: true,
       createdAt: true
     }
   });
 
-  const { chartData, subTitle, timeframeLabel } = aggregateTimeframeData(timeframe, users);
+  const { chartData, subTitle, timeframeLabel } = aggregateSignupData(timeframe, users);
 
   return (
     <AreaGraph

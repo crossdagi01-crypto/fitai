@@ -130,6 +130,8 @@ interface Props {
   allPlans: SerializedPlan[];
   targetKcal: number;
   targetProtein: number;
+  targetCarbs: number;
+  targetFat: number;
   hasplan: boolean;
   generating: boolean;
 }
@@ -137,13 +139,15 @@ interface Props {
 function MacroRing({
   value,
   target,
-  color,
+  gradientId,
+  gradientColors,
   label,
   unit = ''
 }: {
   value: number;
   target: number;
-  color: string;
+  gradientId: string;
+  gradientColors: [string, string];
   label: string;
   unit?: string;
 }) {
@@ -152,9 +156,22 @@ function MacroRing({
   const c = 2 * Math.PI * r;
   const dash = c * pct;
   return (
-    <div className='flex flex-col items-center gap-1'>
-      <div className='relative w-14 h-14 flex items-center justify-center'>
+    <div className='flex flex-col items-center gap-1.5'>
+      <div className='relative w-14 h-14 flex items-center justify-center group'>
         <svg className='absolute inset-0 -rotate-90' width='56' height='56' viewBox='0 0 56 56'>
+          <defs>
+            <linearGradient id={gradientId} x1='0%' y1='0%' x2='100%' y2='100%'>
+              <stop offset='0%' stopColor={gradientColors[0]} />
+              <stop offset='100%' stopColor={gradientColors[1]} />
+            </linearGradient>
+            <filter id={`${gradientId}-glow`} x='-20%' y='-20%' width='140%' height='140%'>
+              <feGaussianBlur stdDeviation='1.5' result='coloredBlur' />
+              <feMerge>
+                <feMergeNode in='coloredBlur' />
+                <feMergeNode in='SourceGraphic' />
+              </feMerge>
+            </filter>
+          </defs>
           <circle
             cx='28'
             cy='28'
@@ -162,25 +179,29 @@ function MacroRing({
             fill='none'
             stroke='currentColor'
             strokeWidth='4.5'
-            className='text-muted/30'
+            className='text-muted/15 dark:text-muted/20'
           />
           <circle
             cx='28'
             cy='28'
             r={r}
             fill='none'
-            stroke={color}
+            stroke={`url(#${gradientId})`}
             strokeWidth='4.5'
             strokeDasharray={`${dash} ${c}`}
             strokeLinecap='round'
+            filter={`url(#${gradientId}-glow)`}
+            className='transition-all duration-500'
           />
         </svg>
-        <span className='text-[11px] font-bold tabular-nums text-foreground'>
+        <span className='text-[11px] font-black tabular-nums text-foreground group-hover:scale-105 transition-transform duration-200'>
           {Math.round(value)}
           {unit}
         </span>
       </div>
-      <span className='text-[10px] text-muted-foreground font-medium'>{label}</span>
+      <span className='text-[10px] text-muted-foreground font-black tracking-wide uppercase'>
+        {label}
+      </span>
     </div>
   );
 }
@@ -214,7 +235,8 @@ function MealCard({
   return (
     <motion.div
       layout
-      className='rounded-2xl border border-border/40 bg-card/60 backdrop-blur-sm overflow-hidden'
+      whileTap={{ scale: 0.99 }}
+      className='rounded-2xl border border-border/40 bg-card/65 hover:border-primary/35 shadow-xs hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 backdrop-blur-sm overflow-hidden'
     >
       <button
         className='w-full text-left p-4 focus-visible:outline-none'
@@ -346,6 +368,8 @@ export function MealPlanClient({
   allPlans,
   targetKcal,
   targetProtein,
+  targetCarbs,
+  targetFat,
   hasplan,
   generating
 }: Props) {
@@ -360,12 +384,71 @@ export function MealPlanClient({
   const [stage, setStage] = useState(0);
   const [ytVideoId, setYtVideoId] = useState<string | null>(null);
 
+  // Preferred cafe selection context
+  const [foodProviders, setFoodProviders] = useState<any[]>([]);
+  const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasplan) {
+      fetch('/api/user/select-wellness')
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.profile) {
+            setSelectedFoodId(data.profile.selectedFoodProviderId);
+          }
+        })
+        .catch((err) => console.error('Error fetching selections:', err));
+
+      fetch('/api/locations/food-providers')
+        .then((res) => res.json())
+        .then((data) => {
+          if (Array.isArray(data)) {
+            setFoodProviders(data.filter((f: any) => f.isActive));
+          }
+        })
+        .catch((err) => console.error('Error fetching food providers:', err));
+    }
+  }, [hasplan]);
+
+  const handleSelectCafe = async (cafeId: string | null) => {
+    setSelectedFoodId(cafeId);
+    try {
+      await fetch('/api/user/select-wellness', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          selectedFoodProviderId: cafeId
+        })
+      });
+      if (cafeId) {
+        toast.success('Preferred cafe menu linked for meal plan generation!');
+      } else {
+        toast.info('Preferred cafe cleared.');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to link preferred cafe.');
+    }
+  };
+
   const activePlan = allPlans[activeWeekIdx] || null;
   const weekPlan = activePlan?.weekPlan || [];
   const dayData = weekPlan.find((d) => d.dayNumber === selectedDay);
 
   const carbType = CARB_TYPE[selectedDay];
   const CarbIcon = carbType?.icon || Zap;
+
+  let dayTargetCarbs = targetCarbs;
+  let dayTargetFat = targetFat;
+
+  if (selectedDay === 1 || selectedDay === 3 || selectedDay === 5) {
+    dayTargetCarbs = Math.round(targetCarbs * 1.25);
+    dayTargetFat = Math.round(targetFat * 0.75);
+  } else if (selectedDay === 2 || selectedDay === 4 || selectedDay === 6) {
+    dayTargetCarbs = Math.round(targetCarbs * 0.6);
+    dayTargetFat = Math.round(targetFat * 1.35);
+  }
+  const dayTargetKcal = Math.round(targetProtein * 4 + dayTargetCarbs * 4 + dayTargetFat * 9);
 
   const stages = [
     'Analyzing Physical Profile & Onboarding Preferences...',
@@ -496,6 +579,29 @@ export function MealPlanClient({
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Optional Cafe Selector */}
+            <div className='w-full max-w-xs space-y-2 mt-4 relative z-10 text-left'>
+              <label className='text-[10px] uppercase font-bold text-muted-foreground tracking-wider block'>
+                Integrate Cafe Menu (Optional)
+              </label>
+              <select
+                value={selectedFoodId || ''}
+                onChange={(e) => handleSelectCafe(e.target.value || null)}
+                className='w-full text-xs bg-muted/65 border border-border/40 rounded-xl px-3 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary'
+              >
+                <option value=''>None (Standard AI Generation)</option>
+                {foodProviders.map((fp) => (
+                  <option key={fp.id} value={fp.id}>
+                    {fp.name} ({fp.address})
+                  </option>
+                ))}
+              </select>
+              <p className='text-[9px] text-muted-foreground leading-normal'>
+                If chosen, the AI will prioritize dishes and calorie structures directly from this
+                cafe's clean menu.
+              </p>
             </div>
 
             <Button
@@ -707,14 +813,14 @@ export function MealPlanClient({
                   <div className='flex justify-between text-[11px] text-muted-foreground font-semibold mb-1.5'>
                     <span>Daily Intake Target</span>
                     <span className='text-primary font-bold'>
-                      {Math.round((dayData.totalKcal / targetKcal) * 100)}% of target
+                      {Math.round((dayData.totalKcal / dayTargetKcal) * 100)}% of target
                     </span>
                   </div>
                   <div className='h-2 rounded-full bg-muted overflow-hidden'>
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{
-                        width: `${Math.min(100, (dayData.totalKcal / targetKcal) * 100)}%`
+                        width: `${Math.min(100, (dayData.totalKcal / dayTargetKcal) * 100)}%`
                       }}
                       transition={{ duration: 0.7, ease: 'easeOut' }}
                       className='h-full rounded-full bg-primary'
@@ -727,31 +833,37 @@ export function MealPlanClient({
                   <MacroRing
                     value={Math.round(dayData.proteinG)}
                     target={targetProtein}
-                    color='var(--color-info, #378ADD)'
+                    gradientId='macro-protein'
+                    gradientColors={['#06b6d4', '#3b82f6']}
                     label='Protein'
                     unit='g'
                   />
                   <MacroRing
                     value={Math.round(dayData.meals.reduce((a, m) => a + (m.carbsG ?? 0), 0))}
-                    target={Math.round((targetKcal * 0.45) / 4)}
-                    color='var(--color-warning, #EF9F27)'
+                    target={dayTargetCarbs}
+                    gradientId='macro-carbs'
+                    gradientColors={['#fbbf24', '#f97316']}
                     label='Carbs'
                     unit='g'
                   />
                   <MacroRing
                     value={Math.round(dayData.meals.reduce((a, m) => a + (m.fatG ?? 0), 0))}
-                    target={Math.round((targetKcal * 0.28) / 9)}
-                    color='#EC4899'
+                    target={dayTargetFat}
+                    gradientId='macro-fat'
+                    gradientColors={['#f43f5e', '#ec4899']}
                     label='Fat'
                     unit='g'
                   />
-                  <div className='flex flex-col items-center gap-1'>
-                    <div className='w-14 h-14 rounded-full bg-muted/40 border border-border/40 flex items-center justify-center shadow-2xs'>
-                      <span className='text-xs font-black text-foreground'>
+                  <div className='flex flex-col items-center gap-1.5'>
+                    <div className='w-14 h-14 rounded-full bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 flex items-center justify-center shadow-md relative overflow-hidden group hover:border-primary/45 transition-colors'>
+                      <div className='absolute inset-0 bg-radial-gradient from-primary/10 via-transparent to-transparent opacity-60 pointer-events-none' />
+                      <span className='text-xs font-black text-primary relative z-10'>
                         {dayData.meals.length}
                       </span>
                     </div>
-                    <span className='text-[10px] text-muted-foreground font-medium'>Meals</span>
+                    <span className='text-[10px] text-muted-foreground font-black tracking-wide uppercase'>
+                      Meals
+                    </span>
                   </div>
                 </div>
 

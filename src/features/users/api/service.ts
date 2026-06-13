@@ -27,21 +27,36 @@
 // Current: Mock (in-memory fake data for demo/prototyping)
 // ============================================================
 
-import { fakeUsers } from '@/constants/mock-api-users';
+import { apiClient } from '@/lib/api-client';
 import type { UserFilters, UsersResponse, UserMutationPayload } from './types';
 
 export async function getUsers(filters: UserFilters): Promise<UsersResponse> {
-  return fakeUsers.getUsers(filters);
+  const query = new URLSearchParams();
+  if (filters.page) query.append('page', String(filters.page));
+  if (filters.limit) query.append('limit', String(filters.limit));
+  if (filters.roles) query.append('roles', filters.roles);
+  if (filters.search) query.append('search', filters.search);
+  if (filters.sort) query.append('sort', filters.sort);
+
+  return apiClient<UsersResponse>(`/users?${query.toString()}`);
 }
 
 export async function createUser(data: UserMutationPayload) {
-  return fakeUsers.createUser(data);
+  return apiClient<any>('/users', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
 }
 
-export async function updateUser(id: number, data: UserMutationPayload) {
-  return fakeUsers.updateUser(id, data);
+export async function updateUser(id: string, data: UserMutationPayload) {
+  return apiClient<any>(`/users/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  });
 }
 
-export async function deleteUser(id: number) {
-  return fakeUsers.deleteUser(id);
+export async function deleteUser(id: string) {
+  return apiClient<any>(`/users/${id}`, {
+    method: 'DELETE'
+  });
 }

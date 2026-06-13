@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
 import { ImpersonationBanner } from '@/components/layout/impersonation-banner';
 
 export const metadata: Metadata = {
@@ -25,13 +26,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const defaultOpen = cookieStore.get('sidebar_state')?.value === 'true';
   const session = await auth();
 
+  let resolvedRole = session?.user?.role;
+  if (session?.user?.id && resolvedRole !== 'PARTNER' && resolvedRole !== 'ADMIN') {
+    const partner = await prisma.partner.findUnique({
+      where: { userId: session.user.id },
+      select: { id: true }
+    });
+    if (partner) {
+      resolvedRole = 'PARTNER';
+    }
+  }
+
   return (
     <KBar>
       {(session as any)?.isImpersonating && (
         <ImpersonationBanner userEmail={session?.user?.email ?? ''} />
       )}
       <SidebarProvider defaultOpen={defaultOpen}>
-        <AppSidebar defaultRole={session?.user?.role} />
+        <AppSidebar defaultRole={resolvedRole} />
         <SidebarInset>
           <Header />
           <InfobarProvider defaultOpen={false}>

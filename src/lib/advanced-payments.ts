@@ -1,6 +1,6 @@
 /**
  * Advanced Payment Integration
- * Supports: Stripe, Chapa, Wallet System
+ * Supports: Chapa, Wallet System
  * Features: Usage-based billing, retry logic, proration
  *
  * NOTE: Uses the actual Prisma schema models (SubscriptionEvent, User.walletBalance).
@@ -12,14 +12,13 @@ import { prisma } from '@/lib/prisma';
 import { SubscriptionPlan } from '@prisma/client';
 
 export interface PaymentProvider {
-  id: 'stripe' | 'chapa' | 'crypto' | 'wallet';
+  id: 'chapa' | 'crypto' | 'wallet';
   name: string;
   currencies: string[];
   isActive: boolean;
 }
 
 export const PAYMENT_PROVIDERS: Record<string, PaymentProvider> = {
-  stripe: { id: 'stripe', name: 'Stripe', currencies: ['USD', 'EUR', 'GBP'], isActive: true },
   chapa: { id: 'chapa', name: 'Chapa', currencies: ['ETB'], isActive: true },
   crypto: { id: 'crypto', name: 'Cryptocurrency', currencies: ['USDC', 'USDT'], isActive: false },
   wallet: { id: 'wallet', name: 'Wallet Credits', currencies: ['USD', 'ETB'], isActive: true }
@@ -48,12 +47,12 @@ export const DEFAULT_RETRY_CONFIG: PaymentRetryConfig = {
 export async function createSubscriptionWithRetry(
   userId: string,
   planId: string,
-  paymentMethod: 'stripe' | 'chapa' | 'wallet',
+  paymentMethod: 'chapa' | 'wallet',
   _retryConfig: PaymentRetryConfig = DEFAULT_RETRY_CONFIG
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, name: true, walletBalance: true }
+    select: { email: true, name: true, walletBalance: true, walletBalanceCents: true }
   });
   if (!user) throw new Error('User not found');
 
@@ -68,7 +67,11 @@ export async function createSubscriptionWithRetry(
 
     await prisma.user.update({
       where: { id: userId },
-      data: { walletBalance: user.walletBalance - plan.usdPrice, plan: planId as SubscriptionPlan }
+      data: {
+        walletBalance: user.walletBalance - plan.usdPrice,
+        walletBalanceCents: (user.walletBalanceCents || 0) - Math.round(plan.usdPrice * 100),
+        plan: planId as SubscriptionPlan
+      }
     });
 
     await prisma.subscriptionEvent.create({
@@ -187,12 +190,16 @@ export async function addWalletCredits(
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { walletBalance: true }
+    select: { walletBalance: true, walletBalanceCents: true }
   });
   if (!user) throw new Error('User not found');
 
   const newBalance = user.walletBalance + amount;
-  await prisma.user.update({ where: { id: userId }, data: { walletBalance: newBalance } });
+  const newBalanceCents = (user.walletBalanceCents || 0) + Math.round(amount * 100);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { walletBalance: newBalance, walletBalanceCents: newBalanceCents }
+  });
 
   // Log as a subscription event for audit trail
   await prisma.subscriptionEvent.create({

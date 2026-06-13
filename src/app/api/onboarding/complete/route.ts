@@ -1,7 +1,7 @@
-﻿import { auth } from '@/lib/auth';
+import { auth } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
-import { assignCoach } from '@/lib/ai/persona-engine';
+import { assignCoach, COACHES } from '@/lib/ai/persona-engine';
 import { calculateTDEE, calculateMacros } from '@/lib/utils/tdee';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -55,9 +55,43 @@ export async function POST(req: NextRequest) {
     );
     const macros = calculateMacros(data.weightKg, data.bodyFatPct, data.goal, tdee);
     const coachId = assignCoach(data.goal);
+    const coachProfile = COACHES[coachId];
 
     // Run all DB writes in a transaction
     await prisma.$transaction([
+      // Ensure the coach User exists to satisfy foreign key constraints
+      prisma.user.upsert({
+        where: { id: coachId },
+        create: {
+          id: coachId,
+          name: coachProfile.name,
+          email: `${coachId}@fitlife.ai`,
+          role: 'COACH',
+          image: coachProfile.avatar
+        },
+        update: {
+          name: coachProfile.name,
+          role: 'COACH',
+          image: coachProfile.avatar
+        }
+      }),
+      // Ensure the CoachProfile exists
+      prisma.coachProfile.upsert({
+        where: { userId: coachId },
+        create: {
+          userId: coachId,
+          fullName: coachProfile.name,
+          email: `${coachId}@fitlife.ai`,
+          bio: coachProfile.personality,
+          specialties: coachProfile.specialty.split(',').map((s) => s.trim()),
+          status: 'APPROVED'
+        },
+        update: {
+          fullName: coachProfile.name,
+          bio: coachProfile.personality,
+          specialties: coachProfile.specialty.split(',').map((s) => s.trim())
+        }
+      }),
       // Update user name
       prisma.user.update({
         where: { id: session.user.id },

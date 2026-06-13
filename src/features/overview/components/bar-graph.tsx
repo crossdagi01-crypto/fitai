@@ -9,14 +9,7 @@ import {
 } from '@/components/ui/chart';
 import { Calendar } from 'lucide-react';
 
-const defaultData = [
-  { month: 'Jan', premium: 186, free: 80 },
-  { month: 'Feb', premium: 305, free: 200 },
-  { month: 'Mar', premium: 237, free: 120 },
-  { month: 'Apr', premium: 73, free: 190 },
-  { month: 'May', premium: 209, free: 130 },
-  { month: 'Jun', premium: 214, free: 140 }
-];
+const defaultData: { month: string; premium: number; free: number }[] = [];
 
 const chartConfig = {
   premium: { label: 'Premium', color: 'var(--chart-1)' },

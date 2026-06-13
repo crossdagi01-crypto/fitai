@@ -63,6 +63,22 @@ export interface ChapaBank {
   code: string;
 }
 
+async function fetchWithTimeout(url: string, options: any, timeoutMs = 2000): Promise<Response> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+    clearTimeout(id);
+    return response;
+  } catch (err) {
+    clearTimeout(id);
+    throw err;
+  }
+}
+
 class ChapaClient {
   private secretKey: string;
   private webhookSecret: string;
@@ -89,6 +105,28 @@ class ChapaClient {
   async initializeTransaction(
     payload: ChapaInitializePayload
   ): Promise<{ checkout_url: string; status: string }> {
+    try {
+      const userId = payload.meta?.userId;
+      if (userId) {
+        const paymentType = payload.meta?.type || payload.meta?.paymentType || 'subscription';
+        await prisma.chapaPayment.upsert({
+          where: { tx_ref: payload.tx_ref },
+          update: {},
+          create: {
+            userId,
+            reference: payload.tx_ref,
+            tx_ref: payload.tx_ref,
+            amount: payload.amount,
+            currency: payload.currency || 'ETB',
+            paymentType,
+            status: 'pending'
+          }
+        });
+      }
+    } catch (dbErr) {
+      console.error('[ChapaClient] Failed to log pending ChapaPayment:', dbErr);
+    }
+
     if (this.isMockMode || !this.sdk) {
       console.log('Chapa [Mock Mode]: Initializing transaction', payload);
       // We encode parameters in the mock checkout URL so our Mock Payment page on /dashboard/billing or /dashboard/wallet can use them
@@ -133,24 +171,58 @@ class ChapaClient {
   async verifyTransaction(txRef: string): Promise<ChapaVerifyResponse> {
     if (this.isMockMode || !this.sdk) {
       console.log('Chapa [Mock Mode]: Verifying transaction', txRef);
+      const payment = await prisma.chapaPayment.findUnique({
+        where: { tx_ref: txRef }
+      });
+      const subEvent = await prisma.subscriptionEvent.findFirst({
+        where: { externalId: txRef }
+      });
+
+      const userId = payment?.userId || subEvent?.userId || 'mock-user-id';
+      const amount = payment?.amount || subEvent?.amount || 500;
+      const currency = payment?.currency || subEvent?.currency || 'ETB';
+      const paymentType = payment?.paymentType || (subEvent ? 'subscription' : 'deposit');
+
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true, email: true }
+      });
+
+      const first_name = user?.name?.split(' ')[0] || 'Mock';
+      const last_name = user?.name?.split(' ')[1] || 'User';
+      const email = user?.email || 'mockuser@example.com';
+
+      const meta: Record<string, any> = {
+        userId,
+        type: paymentType
+      };
+
+      if (paymentType === 'subscription') {
+        meta.plan = amount >= 2000 ? 'ELITE' : amount >= 1000 ? 'PRO' : 'ESSENTIAL';
+      }
+
+      if (payment && payment.chapaResponse) {
+        const payloadMeta = (payment.chapaResponse as any)?.meta;
+        if (payloadMeta) {
+          Object.assign(meta, payloadMeta);
+        }
+      }
+
       return {
         message: 'Transaction verified successfully (Mock)',
         status: 'success',
         data: {
-          first_name: 'Mock',
-          last_name: 'User',
-          email: 'mockuser@example.com',
+          first_name,
+          last_name,
+          email,
           phone_number: '0912345678',
-          amount: 500,
-          charge: 500,
-          currency: 'ETB',
+          amount,
+          charge: amount * 0.035,
+          currency,
           status: 'success',
           reference: 'mock-ref-' + txRef,
           tx_ref: txRef,
-          meta: {
-            plan: 'PRO',
-            userId: 'mock-user-id'
-          }
+          meta
         }
       };
     }
@@ -214,6 +286,44 @@ class ChapaClient {
       };
     } catch (error) {
       console.error('[Chapa SDK Error] initiateTransfer failed:', error);
+      throw error;
+    }
+  }
+
+  async verifyTransfer(reference: string): Promise<{ status: string; message: string; data: any }> {
+    if (this.isMockMode || !this.sdk) {
+      console.log('Chapa [Mock Mode]: Verifying transfer', reference);
+      return {
+        status: 'success',
+        message: 'Transfer verified successfully (Mock)',
+        data: { status: 'success', reference }
+      };
+    }
+
+    try {
+      const response = await fetchWithTimeout(
+        `https://api.chapa.co/v1/transfers/verify/${reference}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${this.secretKey}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Chapa transfer verification API returned ${response.status}`);
+      }
+
+      const json = await response.json();
+      return {
+        status: json.status,
+        message: json.message,
+        data: json.data
+      };
+    } catch (error) {
+      console.error('[Chapa SDK Error] verifyTransfer failed:', error);
       throw error;
     }
   }
@@ -289,14 +399,18 @@ class ChapaClient {
   async getBalance(): Promise<{ balance: number; currency: string }> {
     if (this.isMockMode || !this.sdk) {
       console.log('Chapa [Mock Mode]: Fetching wallet balance');
+      const payments = await prisma.chapaPayment.findMany({
+        where: { status: 'success' }
+      });
+      const totalBalance = payments.reduce((acc, p) => acc + p.amount, 0);
       return {
-        balance: 452090.75,
+        balance: totalBalance,
         currency: 'ETB'
       };
     }
 
     try {
-      const response = await fetch('https://api.chapa.co/v1/balances', {
+      const response = await fetchWithTimeout('https://api.chapa.co/v1/balances', {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${this.secretKey}`,
@@ -325,82 +439,52 @@ class ChapaClient {
   async getTransactions(): Promise<any> {
     if (this.isMockMode || !this.sdk) {
       console.log('Chapa [Mock Mode]: Fetching recent gateway transaction logs');
+      const payments = await prisma.chapaPayment.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 50
+      });
+
+      const userIds = Array.from(new Set(payments.map((p) => p.userId).filter(Boolean)));
+      const users = await prisma.user.findMany({
+        where: { id: { in: userIds } }
+      });
+      const userMap = new Map(users.map((u) => [u.id, u]));
+
+      const transactions = payments.map((p) => {
+        const user = userMap.get(p.userId);
+        const nameParts = (user?.name || '').trim().split(/\s+/);
+        const first_name = nameParts[0] || 'Guest';
+        const last_name = nameParts.slice(1).join(' ') || 'User';
+
+        return {
+          status: p.status,
+          ref_id: p.reference,
+          type: p.paymentType || 'charge',
+          created_at: p.createdAt.toISOString(),
+          currency: p.currency,
+          amount: p.amount.toFixed(2),
+          charge: (p.amount * 0.035).toFixed(2),
+          payment_method: p.paymentMethod || 'telebirr',
+          customer: {
+            first_name,
+            last_name,
+            email: user?.email || 'no-email@example.com',
+            mobile: ''
+          }
+        };
+      });
+
       return {
         status: 'success',
-        message: 'Transactions retrieved',
+        message: 'Transactions retrieved (Mock DB Mode)',
         data: {
-          transactions: [
-            {
-              status: 'success',
-              ref_id: 'chapa-tx-mock-1',
-              type: 'charge',
-              created_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
-              currency: 'ETB',
-              amount: '1000.00',
-              charge: '35.00',
-              payment_method: 'telebirr',
-              customer: {
-                first_name: 'Abraham',
-                last_name: 'Tesfaye',
-                email: 'abraham@example.com',
-                mobile: '0912345678'
-              }
-            },
-            {
-              status: 'success',
-              ref_id: 'chapa-tx-mock-2',
-              type: 'charge',
-              created_at: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
-              currency: 'ETB',
-              amount: '500.00',
-              charge: '17.50',
-              payment_method: 'cbebirr',
-              customer: {
-                first_name: 'Helena',
-                last_name: 'Getachew',
-                email: 'helena@example.com',
-                mobile: '0987654321'
-              }
-            },
-            {
-              status: 'success',
-              ref_id: 'chapa-tx-mock-3',
-              type: 'charge',
-              created_at: new Date(Date.now() - 1.5 * 24 * 60 * 60 * 1000).toISOString(),
-              currency: 'USD',
-              amount: '8.70',
-              charge: '0.30',
-              payment_method: 'card',
-              customer: {
-                first_name: 'Sarah',
-                last_name: 'Connor',
-                email: 'sarah.c@gmail.com',
-                mobile: '0912112233'
-              }
-            },
-            {
-              status: 'success',
-              ref_id: 'chapa-tx-mock-4',
-              type: 'charge',
-              created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-              currency: 'ETB',
-              amount: '250.00',
-              charge: '8.75',
-              payment_method: 'telebirr',
-              customer: {
-                first_name: 'Desta',
-                last_name: 'Alemu',
-                email: 'desta@example.com',
-                mobile: '0944556677'
-              }
-            }
-          ]
+          transactions
         }
       };
     }
 
     try {
-      const response = await fetch('https://api.chapa.co/v1/transactions', {
+      const response = await fetchWithTimeout('https://api.chapa.co/v1/transactions', {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${this.secretKey}`,
@@ -548,11 +632,8 @@ export async function verifyChapaPayment(txRef: string): Promise<any> {
     });
 
     if (data.data.status === 'success') {
-      await processSuccessfulPayment(
-        payment.userId,
-        payment.paymentType as ChapaPaymentType,
-        payment.amount
-      );
+      const { finalizeVerifiedChapaTransaction } = await import('@/lib/payments/chapa-service');
+      await finalizeVerifiedChapaTransaction(txRef, data.data, 'verify');
     }
   }
 

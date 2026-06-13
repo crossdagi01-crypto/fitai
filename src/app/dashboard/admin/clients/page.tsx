@@ -16,7 +16,7 @@ export default async function AdminClientsPage() {
   if (session.user.role !== 'ADMIN') redirect('/dashboard/overview');
 
   const clients = await prisma.user.findMany({
-    where: { role: 'CLIENT' },
+    where: { deletedAt: null },
     orderBy: { createdAt: 'desc' },
     include: {
       profile: {

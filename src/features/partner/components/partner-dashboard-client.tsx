@@ -23,6 +23,7 @@ import { CustomIcons } from '@/components/custom-icons';
 
 import { PartnerQrCode } from '@/components/partner/qr-code';
 import { MarketingCopyGenerator } from '@/components/partner/marketing-copy-generator';
+import { ReferralAssetGenerator } from './referral-asset-generator';
 
 const TIER_ICONS = {
   BRONZE: {
@@ -182,6 +183,9 @@ export function PartnerDashboardClient() {
           <PartnerQrCode referralCode={data.referralCode} />
         </div>
       </div>
+
+      {/* Custom Graphic Banners Asset Generator */}
+      <ReferralAssetGenerator referralCode={data.referralCode} />
 
       {/* Stats Grid */}
       <div className='grid grid-cols-2 gap-3 md:grid-cols-4'>

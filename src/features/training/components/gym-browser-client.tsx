@@ -126,6 +126,7 @@ export function GymBrowserClient({ initialExercises }: Props) {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('All');
   const [selectedExercise, setSelectedExercise] = useState<ExerciseItem | null>(null);
+  const [visibleCount, setVisibleCount] = useState(24);
 
   // Filter exercises
   const filteredExercises = exercises.filter((ex) => {
@@ -147,11 +148,21 @@ export function GymBrowserClient({ initialExercises }: Props) {
             placeholder='Search exercises or muscle groups...'
             className='pl-10 h-10 rounded-xl'
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setVisibleCount(24);
+            }}
           />
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full md:w-auto'>
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => {
+            setActiveTab(val);
+            setVisibleCount(24);
+          }}
+          className='w-full md:w-auto'
+        >
           <TabsList className='grid grid-cols-5 p-1 rounded-xl h-10 w-full md:w-[450px]'>
             {CATEGORIES.map((cat) => (
               <TabsTrigger key={cat} value={cat} className='rounded-lg text-xs font-semibold'>
@@ -164,87 +175,107 @@ export function GymBrowserClient({ initialExercises }: Props) {
 
       {/* Exercises Grid */}
       {filteredExercises.length > 0 ? (
-        <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'>
-          <AnimatePresence mode='popLayout'>
-            {filteredExercises.map((ex, index) => {
-              const diff = ex.difficulty.toLowerCase();
-              return (
-                <motion.div
-                  key={ex.id}
-                  layout
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.2, delay: Math.min(6, index) * 0.03 }}
-                >
-                  <Card className='relative overflow-hidden h-full flex flex-col justify-between group hover:border-primary/40 hover:shadow-md transition-all duration-300 bg-gradient-to-br from-card to-card/95'>
-                    {/* Brand glow overlay on hover */}
-                    <div className='absolute inset-0 bg-gradient-to-r from-primary/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none' />
+        <>
+          <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'>
+            <AnimatePresence mode='popLayout'>
+              {filteredExercises.slice(0, visibleCount).map((ex, index) => {
+                const diff = ex.difficulty.toLowerCase();
+                return (
+                  <motion.div
+                    key={ex.id}
+                    layout
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    whileHover={{ y: -4 }}
+                    whileTap={{ scale: 0.98 }}
+                    transition={{ duration: 0.2, delay: Math.min(6, index) * 0.03 }}
+                  >
+                    <Card className='relative overflow-hidden h-full flex flex-col justify-between group border-border/40 hover:border-primary/45 shadow-xs hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 bg-gradient-to-br from-card to-card/95'>
+                      {/* Brand glow overlay on hover */}
+                      <div className='absolute inset-0 bg-gradient-to-r from-primary/10 to-purple-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none' />
 
-                    <CardHeader className='p-4 pb-2 space-y-2'>
-                      <div className='flex items-center justify-between'>
-                        <Badge
-                          variant='secondary'
-                          className='bg-muted text-[9px] uppercase tracking-wider font-bold'
-                        >
-                          {ex.category} · {ex.equipment.join(', ') || 'Bodyweight'}
-                        </Badge>
-                        <Badge
-                          className={`text-[8px] font-black uppercase px-2 py-0.5 border ${
-                            diff === 'beginner'
-                              ? 'bg-green-500/10 text-green-500 border-green-500/20'
-                              : diff === 'intermediate'
-                                ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                                : 'bg-red-500/10 text-red-500 border-red-500/20'
-                          }`}
-                        >
-                          {ex.difficulty}
-                        </Badge>
-                      </div>
-
-                      <CardTitle className='text-sm font-extrabold line-clamp-1 group-hover:text-primary transition-colors'>
-                        {ex.name}
-                      </CardTitle>
-                    </CardHeader>
-
-                    <CardContent className='p-4 pt-2 flex-1 flex flex-col justify-between space-y-4'>
-                      <div className='space-y-2'>
-                        {/* Muscle groups */}
-                        <div className='flex flex-wrap gap-1'>
-                          {ex.primaryMuscles.map((m) => (
-                            <Badge key={m} variant='secondary' className='text-[9px] font-bold'>
-                              {m}
-                            </Badge>
-                          ))}
-                          {ex.secondaryMuscles.slice(0, 2).map((m) => (
-                            <Badge
-                              key={m}
-                              variant='outline'
-                              className='text-[9px] font-medium opacity-85'
-                            >
-                              {m}
-                            </Badge>
-                          ))}
+                      <CardHeader className='p-4 pb-2 space-y-2 relative z-10'>
+                        <div className='flex items-center justify-between'>
+                          <Badge
+                            variant='secondary'
+                            className='bg-muted text-[9px] uppercase tracking-wider font-bold'
+                          >
+                            {ex.category} · {(ex.equipment || []).join(', ') || 'Bodyweight'}
+                          </Badge>
+                          <Badge
+                            className={`text-[8px] font-black uppercase px-2 py-0.5 border ${
+                              diff === 'beginner'
+                                ? 'bg-green-500/10 text-green-500 border-green-500/20'
+                                : diff === 'intermediate'
+                                  ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                                  : 'bg-red-500/10 text-red-500 border-red-500/20'
+                            }`}
+                          >
+                            {ex.difficulty}
+                          </Badge>
                         </div>
-                      </div>
 
-                      <div className='pt-2 border-t border-border/10'>
-                        <Button
-                          size='sm'
-                          onClick={() => setSelectedExercise(ex)}
-                          className='w-full h-8 text-[10px] font-bold rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground gap-1.5 transition-all'
-                        >
-                          <BookOpen size={10} />
-                          View Technique Guide
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        </div>
+                        <CardTitle className='text-sm font-extrabold line-clamp-1 group-hover:text-primary transition-colors'>
+                          {ex.name}
+                        </CardTitle>
+                      </CardHeader>
+
+                      <CardContent className='p-4 pt-2 flex-1 flex flex-col justify-between space-y-4 relative z-10'>
+                        <div className='space-y-2'>
+                          {/* Muscle groups */}
+                          <div className='flex flex-wrap gap-1'>
+                            {ex.primaryMuscles.map((m, i) => (
+                              <Badge
+                                key={`primary-${ex.id}-${m}-${i}`}
+                                variant='secondary'
+                                className='text-[9px] font-bold'
+                              >
+                                {m}
+                              </Badge>
+                            ))}
+                            {ex.secondaryMuscles.slice(0, 2).map((m, i) => (
+                              <Badge
+                                key={`secondary-${ex.id}-${m}-${i}`}
+                                variant='outline'
+                                className='text-[9px] font-medium opacity-85'
+                              >
+                                {m}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className='pt-2 border-t border-border/10'>
+                          <Button
+                            size='sm'
+                            onClick={() => setSelectedExercise(ex)}
+                            className='w-full h-8 text-[10px] font-bold rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground gap-1.5 transition-all'
+                          >
+                            <BookOpen size={10} />
+                            View Technique Guide
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+
+          {filteredExercises.length > visibleCount && (
+            <div className='flex justify-center pt-8 pb-4'>
+              <Button
+                onClick={() => setVisibleCount((prev) => prev + 24)}
+                className='px-8 py-2.5 font-bold rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/20 hover:border-primary/40 transition-all duration-300 shadow-md shadow-primary/5 hover:shadow-lg hover:shadow-primary/10 flex items-center gap-2'
+              >
+                <Dumbbell className='h-4 w-4' />
+                Load More Exercises ({filteredExercises.length - visibleCount} remaining)
+              </Button>
+            </div>
+          )}
+        </>
       ) : (
         <Card className='border-dashed'>
           <CardContent className='flex flex-col items-center py-16 text-center gap-4'>
@@ -283,7 +314,7 @@ export function GymBrowserClient({ initialExercises }: Props) {
                   <span className='text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-1'>
                     <Activity size={10} />
                     {selectedExercise.category} ·{' '}
-                    {selectedExercise.equipment.join(', ') || 'Bodyweight'}
+                    {(selectedExercise.equipment || []).join(', ') || 'Bodyweight'}
                   </span>
                   <h2 className='text-lg font-black text-foreground mt-1 leading-tight'>
                     {selectedExercise.name}

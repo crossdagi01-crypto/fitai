@@ -31,7 +31,7 @@ model Session {
   sessionToken String   @unique
   userId       String
   expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model VerificationToken {
@@ -54,19 +54,25 @@ model User {
   partnerId           String?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
-  /// Soft delete — set instead of hard deleting for GDPR + referential integrity
+  /// Soft delete â€” set instead of hard deleting for GDPR + referential integrity
   deletedAt           DateTime?
-  /// Legacy float balance kept for backward compat — use walletBalanceCents for new code
+  /// Legacy float balance kept for backward compat â€” use walletBalanceCents for new code
   walletBalance       Float                @default(0.0)
-  /// Authoritative wallet balance in smallest currency unit (ETB santim × 100)
+  /// Authoritative wallet balance in smallest currency unit (ETB santim Ã— 100)
   walletBalanceCents  Int                  @default(0)
-  /// Timestamp of last role/plan change — used to detect stale JWT tokens
+  /// Timestamp of last role/plan change â€” used to detect stale JWT tokens
   roleUpdatedAt       DateTime             @default(now())
   accounts            Account[]
   auditLogsAsAdmin    AdminAuditLog[]
-  aiUsageLogs         AiUsageLog[]
-  coachAssignment     CoachAssignment?
-  communityPosts      CommunityPost[]
+  aiUsageLogs             AiUsageLog[]
+  coachAssignment         CoachAssignment?     @relation("ClientAssignment")
+  gym                     Gym?
+  foodProvider            FoodProvider?
+  coachProfile            CoachProfile?
+  coachAssignmentsAsCoach CoachAssignment[]    @relation("CoachAssignment")
+  sentCoachMessages       CoachMessage[]       @relation("SentCoachMessages")
+  receivedCoachMessages   CoachMessage[]       @relation("ReceivedCoachMessages")
+  communityPosts          CommunityPost[]
   dailyCheckIns       DailyCheckIn[]
   dietary             DietaryPreference?
   exerciseLogs        ExerciseLog[]
@@ -86,6 +92,9 @@ model User {
   profile             UserProfile?
   userXp              UserXp?
   xpTransactions      XpTransaction[]
+  reviewsWritten      Review[]             @relation("ReviewsWritten")
+  reviewsAsCoach      Review[]             @relation("CoachReviews")
+  bnplPlans           BnplPlan[]
 
   @@index([email])
   @@index([deletedAt])
@@ -118,9 +127,11 @@ model UserProfile {
   onboardingComplete   Boolean          @default(false)
   updatedAt            DateTime         @updatedAt
   targetMuscles        String[]         @default([])
-  dynamicTdee          Int              @default(2000)
-  lastTdeeSyncAt       DateTime         @default(now())
-  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dynamicTdee            Int              @default(2000)
+  lastTdeeSyncAt         DateTime         @default(now())
+  selectedGymId          String?
+  selectedFoodProviderId String?
+    user                   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model DietaryPreference {
@@ -132,15 +143,16 @@ model DietaryPreference {
   mealCount    Int      @default(3)
   cookTime     String?
   updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model CoachAssignment {
   id         String   @id @default(cuid())
   userId     String   @unique
-  coachId    String
+  coachId    String?
   assignedAt DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User     @relation("ClientAssignment", fields: [userId], references: [id], onDelete: Cascade)
+  coach      User?    @relation("CoachAssignment", fields: [coachId], references: [id], onDelete: SetNull)
 }
 
 model MealPlan {
@@ -376,7 +388,7 @@ model Referral {
   shareProgressConsent Boolean        @default(false)
   commissions          Commission[]
   partner              Partner        @relation(fields: [partnerId], references: [id])
-  user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Commission {
@@ -434,10 +446,10 @@ model UserAiPreference {
   systemPromptOverride    String?
   /// How verbose the AI should be in responses
   verbosityLevel          String?      @default("detailed")
-  user                    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user                    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-/// Full AI usage log — every token consumed by every generation call
+/// Full AI usage log â€” every token consumed by every generation call
 model AiUsageLog {
   id                  String     @id @default(cuid())
   userId              String
@@ -601,7 +613,7 @@ model GeminiKeyPool {
   slot           Int       @unique
   alias          String?
   isActive       Boolean   @default(true)
-  /// 0.0–1.0. Decays on errors, recovers passively over time.
+  /// 0.0â€“1.0. Decays on errors, recovers passively over time.
   healthScore    Float     @default(1.0)
   totalRequests  Int       @default(0)
   totalErrors    Int       @default(0)
@@ -891,7 +903,7 @@ model UserXp {
   level     Int      @default(1)
   xpCurrent Int      @default(0)
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UserAchievement {
@@ -914,7 +926,7 @@ model XpTransaction {
   xpAmount   Int
   multiplier Float    @default(1.0)
   createdAt  DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model RedeemedReward {
@@ -925,7 +937,7 @@ model RedeemedReward {
   code       String
   redeemedAt DateTime?
   createdAt  DateTime  @default(now())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Friendship {
@@ -1010,6 +1022,8 @@ enum UserRole {
   ADMIN
   PARTNER
   COACH
+  GYM
+  CAFE
 }
 
 enum SubscriptionPlan {
@@ -1215,4 +1229,196 @@ enum ImportStatus {
   COMPLETED
   FAILED
   PARTIAL
+}
+
+model Gym {
+  id            String   @id @default(cuid())
+  userId        String?  @unique
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name          String
+  description   String?
+  address       String
+  latitude      Float
+  longitude     Float
+  contactNumber String?
+  website       String?
+  imageUrl      String?
+  amenities     String[]
+  pricing       Json?
+  openingHours  Json?
+  isActive      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  reviews       Review[]
+
+  @@index([latitude, longitude])
+  @@index([isActive])
+}
+
+model FoodProvider {
+  id              String   @id @default(cuid())
+  userId          String?  @unique
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name            String
+  description     String?
+  address         String
+  latitude        Float
+  longitude       Float
+  contactNumber   String?
+  website         String?
+  imageUrl        String?
+  type            String   @default("CAFE") // CAFE, RESTAURANT, JUICE_BAR, HEALTH_STORE
+  deliveryEnabled Boolean  @default(false)
+  deliveryDetails String?
+  menuHighlights  Json?
+  openingHours    Json?
+  isActive        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  reviews         Review[]
+
+  @@index([latitude, longitude])
+  @@index([isActive])
+}
+
+model CoachProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  commissionRate  Float    @default(0.80)
+  monthlyPrice    Float    @default(1500.0)
+  payoutMethod    String?
+  payoutDetails   Json?
+  status          String   @default("APPROVED") // PENDING, APPROVED, REJECTED
+  fullName        String?
+  email           String?
+  bio             String?
+  experienceYears Int?
+  specialties     String[] @default([])
+  documentUrl     String?
+  detailedInfo    String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  isVerifiedProfessional Boolean  @default(false)
+  verifiedAt             DateTime?
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation("ReviewsWritten", fields: [userId], references: [id], onDelete: Cascade)
+  rating         Int
+  comment        String?
+  gymId          String?
+  gym            Gym?          @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  foodProviderId String?
+  foodProvider   FoodProvider? @relation(fields: [foodProviderId], references: [id], onDelete: Cascade)
+  coachId        String?
+  coach          User?         @relation("CoachReviews", fields: [coachId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([userId, gymId])
+  @@unique([userId, foodProviderId])
+  @@unique([userId, coachId])
+  @@index([gymId])
+  @@index([foodProviderId])
+  @@index([coachId])
+  @@index([userId])
+}
+
+model CoachMessage {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  text       String
+  createdAt  DateTime @default(now())
+  
+  sender     User     @relation("SentCoachMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User     @relation("ReceivedCoachMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, receiverId])
+  @@index([createdAt])
+}
+
+
+/// Feature flag for gradual feature rollout and A/B testing (Gap #33)
+model FeatureFlag {
+  id             String    @id @default(cuid())
+  name           String    @unique
+  label          String
+  description    String?
+  enabled        Boolean   @default(false)
+  allowedPlans   String?
+  rolloutPercent Int?
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  createdById    String?
+
+  @@index([name])
+  @@index([enabled])
+}
+
+/// Verified Professional badge tracking on CoachProfile (Gap #30)
+model CoachVerification {
+  id            String   @id @default(cuid())
+  coachProfileId String  @unique
+  /// Admin who granted the badge
+  verifiedById  String
+  /// Short reason / credential verified (e.g., "NSCA-CPT certificate reviewed")
+  notes         String?
+  grantedAt     DateTime @default(now())
+  revokedAt     DateTime?
+  revokedById   String?
+}
+
+
+/// BNPL (Buy Now Pay Later) installment plan tracker (Gap #22)
+model BnplPlan {
+  id              String        @id @default(cuid())
+  userId          String
+  plan            String        /// SubscriptionPlan value: ESSENTIAL | PRO | ELITE
+  totalAmountEtb  Float
+  totalCents      Int
+  installments    Int           @default(3)    /// Total installments agreed (2, 3, or 6)
+  paidInstallments Int          @default(0)
+  status          BnplStatus    @default(ACTIVE)
+  startDate       DateTime      @default(now())
+  nextDueDate     DateTime
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments        BnplPayment[]
+
+  @@index([userId, status])
+  @@index([nextDueDate, status])
+}
+
+enum BnplStatus {
+  ACTIVE
+  COMPLETED
+  OVERDUE
+  CANCELLED
+}
+
+/// Individual BNPL installment payment record (Gap #22)
+model BnplPayment {
+  id          String    @id @default(cuid())
+  bnplPlanId  String
+  installmentNo Int     /// 1-based installment number
+  amountEtb   Float
+  amountCents Int
+  dueDate     DateTime
+  paidAt      DateTime?
+  txRef       String?   /// Chapa transaction reference
+  status      String    @default("PENDING") /// PENDING | PAID | OVERDUE
+  createdAt   DateTime  @default(now())
+  plan        BnplPlan  @relation(fields: [bnplPlanId], references: [id], onDelete: Cascade)
+
+  @@index([bnplPlanId])
+  @@index([dueDate, status])
 }

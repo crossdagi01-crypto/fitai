@@ -25,9 +25,17 @@ export async function POST(req: NextRequest) {
     }
     userId = session.user.id;
 
-    // Role gate check: Only ADMIN and PARTNER roles can request withdrawals
-    const userRole = session.user.role;
-    if (userRole !== 'ADMIN' && userRole !== 'PARTNER') {
+    let isPartner = session.user.role === 'PARTNER' || session.user.role === 'ADMIN';
+    if (!isPartner) {
+      const partner = await prisma.partner.findUnique({
+        where: { userId: session.user.id }
+      });
+      if (partner) {
+        isPartner = true;
+      }
+    }
+
+    if (!isPartner) {
       return NextResponse.json(
         { error: 'Forbidden: Withdrawals are restricted to partners and admins' },
         { status: 403 }
@@ -53,7 +61,7 @@ export async function POST(req: NextRequest) {
       // 3. Fetch user balance (now safely locked and audited)
       const user = await tx.user.findUnique({
         where: { id: session.user.id },
-        select: { walletBalance: true }
+        select: { walletBalance: true, walletBalanceCents: true }
       });
 
       if (!user) {
@@ -68,7 +76,8 @@ export async function POST(req: NextRequest) {
       const updatedUser = await tx.user.update({
         where: { id: session.user.id },
         data: {
-          walletBalance: { decrement: amount }
+          walletBalance: { decrement: amount },
+          walletBalanceCents: { decrement: Math.round(amount * 100) }
         }
       });
 
@@ -122,7 +131,8 @@ export async function POST(req: NextRequest) {
       await prisma.user.update({
         where: { id: session.user.id },
         data: {
-          walletBalance: { increment: amount }
+          walletBalance: { increment: amount },
+          walletBalanceCents: { increment: Math.round(amount * 100) }
         }
       });
 

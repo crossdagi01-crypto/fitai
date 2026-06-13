@@ -1,9 +1,6 @@
-'use client';
-
 import React from 'react';
 import { Heading } from '../ui/heading';
 import type { InfobarContent } from '@/components/ui/infobar';
-import { motion, AnimatePresence } from 'framer-motion';
 
 function PageSkeleton() {
   return (
@@ -62,30 +59,26 @@ export default function PageContainer({
   const hasHeader = pageTitle || pageHeaderAction;
 
   return (
-    <AnimatePresence mode='wait'>
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -15 }}
-        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className='flex flex-1 flex-col px-4 pt-4 pb-20 md:px-6 md:pt-6 md:pb-6 w-full'
-      >
-        {hasHeader && (
-          <div className='mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/10 pb-4'>
-            <Heading
-              title={pageTitle ?? ''}
-              description={pageDescription ?? ''}
-              infoContent={infoContent}
-            />
-            {pageHeaderAction && (
-              <div className='shrink-0 self-start sm:self-center'>{pageHeaderAction}</div>
-            )}
-          </div>
-        )}
-        <div className='flex-1 flex flex-col min-h-0 w-full'>
-          {isLoading ? <PageSkeleton /> : children}
+    <div className='flex flex-1 flex-col px-4 pt-4 pb-20 md:px-6 md:pt-6 md:pb-6 w-full relative animate-page-enter'>
+      {/* Soft luxury background glow */}
+      <div className='absolute top-0 right-0 w-80 h-80 bg-primary/5 rounded-full blur-3xl pointer-events-none' />
+      <div className='absolute bottom-0 left-0 w-80 h-80 bg-purple-500/5 rounded-full blur-3xl pointer-events-none' />
+
+      {hasHeader && (
+        <div className='mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border/10 pb-4'>
+          <Heading
+            title={pageTitle ?? ''}
+            description={pageDescription ?? ''}
+            infoContent={infoContent}
+          />
+          {pageHeaderAction && (
+            <div className='shrink-0 self-start sm:self-center'>{pageHeaderAction}</div>
+          )}
         </div>
-      </motion.div>
-    </AnimatePresence>
+      )}
+      <div className='flex-1 flex flex-col min-h-0 w-full'>
+        {isLoading ? <PageSkeleton /> : children}
+      </div>
+    </div>
   );
 }

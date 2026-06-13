@@ -25,6 +25,54 @@ export function NoProgramCta({ hasProfile }: NoProgramCtaProps) {
     'Committing custom program details securely to database...'
   ];
 
+  const [gyms, setGyms] = useState<any[]>([]);
+  const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (hasProfile) {
+      // Fetch current selection
+      fetch('/api/user/select-wellness')
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.profile) {
+            setSelectedGymId(data.profile.selectedGymId);
+          }
+        })
+        .catch((err) => console.error(err));
+
+      // Fetch active gyms
+      fetch('/api/locations/gyms')
+        .then((res) => res.json())
+        .then((data) => {
+          if (Array.isArray(data)) {
+            setGyms(data.filter((g: any) => g.isActive));
+          }
+        })
+        .catch((err) => console.error(err));
+    }
+  }, [hasProfile]);
+
+  const handleSelectGym = async (gymId: string | null) => {
+    setSelectedGymId(gymId);
+    try {
+      await fetch('/api/user/select-wellness', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          selectedGymId: gymId
+        })
+      });
+      if (gymId) {
+        toast.success('Preferred gym linked for training plan generation!');
+      } else {
+        toast.info('Preferred gym cleared.');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to link preferred gym.');
+    }
+  };
+
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isGenerating) {
@@ -101,32 +149,56 @@ export function NoProgramCta({ hasProfile }: NoProgramCtaProps) {
           )}
 
           {hasProfile && (
-            /* Duration selection pills */
-            <div className='w-full text-left space-y-2'>
-              <label className='text-[10px] uppercase font-bold text-muted-foreground tracking-wider block'>
-                Choose Plan Duration
-              </label>
-              <div className='grid grid-cols-4 gap-1.5'>
-                {[
-                  { val: 1, lbl: '7 Days' },
-                  { val: 2, lbl: '2 Weeks' },
-                  { val: 3, lbl: '3 Weeks' },
-                  { val: 4, lbl: '1 Month' }
-                ].map((d) => (
-                  <button
-                    key={d.val}
-                    onClick={() => setDurationWeeks(d.val)}
-                    className={`py-2 rounded-xl border font-bold text-[10px] transition-all ${
-                      durationWeeks === d.val
-                        ? 'border-primary bg-primary/15 text-primary scale-102 font-black shadow-xs'
-                        : 'border-border/40 hover:bg-muted/40 text-foreground'
-                    }`}
-                  >
-                    {d.lbl}
-                  </button>
-                ))}
+            <>
+              {/* Duration selection pills */}
+              <div className='w-full text-left space-y-2'>
+                <label className='text-[10px] uppercase font-bold text-muted-foreground tracking-wider block'>
+                  Choose Plan Duration
+                </label>
+                <div className='grid grid-cols-4 gap-1.5'>
+                  {[
+                    { val: 1, lbl: '7 Days' },
+                    { val: 2, lbl: '2 Weeks' },
+                    { val: 3, lbl: '3 Weeks' },
+                    { val: 4, lbl: '1 Month' }
+                  ].map((d) => (
+                    <button
+                      key={d.val}
+                      onClick={() => setDurationWeeks(d.val)}
+                      className={`py-2 rounded-xl border font-bold text-[10px] transition-all ${
+                        durationWeeks === d.val
+                          ? 'border-primary bg-primary/15 text-primary scale-102 font-black shadow-xs'
+                          : 'border-border/40 hover:bg-muted/40 text-foreground'
+                      }`}
+                    >
+                      {d.lbl}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+              {/* Optional Gym Selector */}
+              <div className='w-full text-left space-y-2 mt-2'>
+                <label className='text-[10px] uppercase font-bold text-muted-foreground tracking-wider block'>
+                  Integrate Gym Equipment (Optional)
+                </label>
+                <select
+                  value={selectedGymId || ''}
+                  onChange={(e) => handleSelectGym(e.target.value || null)}
+                  className='w-full text-xs bg-muted/65 border border-border/40 rounded-xl px-3 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary'
+                >
+                  <option value=''>None (Standard AI Generation)</option>
+                  {gyms.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({g.address})
+                    </option>
+                  ))}
+                </select>
+                <p className='text-[9px] text-muted-foreground leading-normal'>
+                  If selected, the AI will build workout plans utilizing the specific machinery and
+                  amenities available at this gym.
+                </p>
+              </div>
+            </>
           )}
 
           <div className='w-full pt-2'>

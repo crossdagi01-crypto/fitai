@@ -610,8 +610,6 @@ function getOfflineFallbackJSON<T>(prompt: string, options?: GeminiProviderOptio
       const dayCarbs = Math.round(targetCarbs * carbMultiplier);
       const dayFat = Math.round(targetFat * fatMultiplier);
 
-      const dayMeals: any[] = [];
-
       for (let m = 1; m <= mealCount; m++) {
         const factor = 1 / mealCount;
         const mealKcal = Math.round(dayKcal * factor);
@@ -667,7 +665,8 @@ function getOfflineFallbackJSON<T>(prompt: string, options?: GeminiProviderOptio
           ];
         }
 
-        dayMeals.push({
+        meals.push({
+          dayNumber: day,
           mealNumber: m,
           mealName,
           scheduledAt,
@@ -678,12 +677,6 @@ function getOfflineFallbackJSON<T>(prompt: string, options?: GeminiProviderOptio
           foods
         });
       }
-
-      meals.push({
-        dayNumber: day,
-        totalKcal: dayKcal,
-        meals: dayMeals
-      });
     }
 
     return {

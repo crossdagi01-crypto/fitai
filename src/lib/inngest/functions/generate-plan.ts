@@ -179,6 +179,52 @@ export const generatePlanJob = inngest.createFunction(
         const profile = user.profile!;
         const dietary = user.dietary;
 
+        // Fetch gym details if selected
+        let gymInfo = '';
+        if (profile.selectedGymId) {
+          const gym = await prisma.gym.findUnique({
+            where: { id: profile.selectedGymId }
+          });
+          if (gym && gym.isActive) {
+            gymInfo = `\nThe user trains at a gym named "${gym.name}" (Address: ${gym.address}) with the following equipment available: ${gym.amenities.join(', ') || 'Standard gym equipment'}. Prioritize workout routines using this equipment.`;
+          }
+        }
+
+        // Fetch food provider details if selected
+        let cafeInfo = '';
+        if (profile.selectedFoodProviderId) {
+          const fp = await prisma.foodProvider.findUnique({
+            where: { id: profile.selectedFoodProviderId }
+          });
+          if (fp && fp.isActive && fp.menuHighlights) {
+            const highlights = fp.menuHighlights as Array<{
+              name: string;
+              price?: string;
+              kcal?: number;
+              protein?: number;
+              carbs?: number;
+              fat?: number;
+            }>;
+            if (highlights && highlights.length > 0) {
+              const itemsDesc = highlights
+                .map(
+                  (item) =>
+                    `${item.name} (${item.kcal ? item.kcal : '?'} kcal, P: ${item.protein ?? '?'}g, C: ${item.carbs ?? '?'}g, F: ${item.fat ?? '?'}g)`
+                )
+                .join(', ');
+              cafeInfo = `\nThe user eats at a cafe named "${fp.name}" (Address: ${fp.address}) which offers the following menu highlights: ${itemsDesc}. Focus meal planning recommendations on these items where possible.`;
+            }
+          }
+        }
+
+        const customPrompt = await prisma.systemPromptTemplate.findFirst({
+          where: {
+            category: planType === 'meal' ? 'MEAL_PLANNING' : 'TRAINING_DESIGN',
+            isActive: true
+          },
+          orderBy: { priority: 'desc' }
+        });
+
         if (planType === 'meal') {
           const targetKcal = profile.tdee ?? 2000;
           const targetProtein = Math.round((profile.weightKg ?? 70) * 1.8);
@@ -205,13 +251,26 @@ export const generatePlanJob = inngest.createFunction(
           const prompt = `You are an elite clinical nutritionist. Generate a ${durationWeeks}-week Meal Plan for client "${user.name || 'Client'}" (goal: ${profile.goal ?? 'HEALTHY'}).
 Total days: ${totalDays}. Daily targets: ${targetKcal} kcal | Protein: ${targetProtein}g | Carbs: ${targetCarbs}g | Fat: ${targetFat}g.
 Meal frequency: ${mealCount} per day. Restrictions: ${dietary?.restrictions?.join(', ') || 'None'}. Allergies: ${dietary?.allergies?.join(', ') || 'None'}.
-DB recipes to reference: ${JSON.stringify(dbRecipes.slice(0, 15))}.
+DB recipes to reference: ${JSON.stringify(dbRecipes.slice(0, 15))}.${cafeInfo}
 Return ONLY valid JSON in this exact schema:
 {"totalKcal":${targetKcal},"proteinG":${targetProtein},"carbsG":${targetCarbs},"fatG":${targetFat},"shoppingList":["<ingredient>"],"notes":"<summary>","days":[{"dayNumber":1,"totalKcal":0,"meals":[{"mealNumber":1,"mealName":"Breakfast","scheduledAt":"08:00","totalKcal":0,"proteinG":0,"carbsG":0,"fatG":0,"foods":[{"foodId":"slug","foodName":"Name","amountG":100,"calories":200,"proteinG":20,"carbsG":30,"fatG":5}]}]}]}`;
 
+          let systemPromptOverride = customPrompt?.basePrompt;
+          if (systemPromptOverride) {
+            systemPromptOverride = systemPromptOverride
+              .replace(/{dailyCalories}/g, String(targetKcal))
+              .replace(/{protein}/g, String(targetProtein))
+              .replace(/{carbs}/g, String(targetCarbs))
+              .replace(/{fat}/g, String(targetFat))
+              .replace(/{mealCount}/g, String(mealCount));
+            if (cafeInfo) {
+              systemPromptOverride += `\n${cafeInfo}`;
+            }
+          }
+
           return generateJSONWithFallback<AiMealPlanResponse>(
             { userId, taskType: 'MEAL_PLAN', prompt },
-            { maxTokens: 12000 }
+            { systemPromptOverride, maxTokens: 12000 }
           );
         } else {
           const totalDays = durationWeeks * 7;
@@ -221,14 +280,29 @@ Return ONLY valid JSON in this exact schema:
             select: { id: true, name: true, type: true, primaryMuscles: true, difficulty: true }
           });
 
-          const prompt = `You are an elite strength coach. Generate a ${durationWeeks}-week training program for "${user.name || 'Client'}" (goal: ${profile.goal ?? 'HEALTHY'}, experience: ${profile.experience ?? 'INTERMEDIATE'}, location: ${profile.workoutLocation ?? 'GYM'}).
+          const prompt = `You are an elite strength coach. Generate a ${durationWeeks}-week training program for "${user.name || 'Client'}" (goal: ${profile.goal ?? 'HEALTHY'}, experience: ${profile.experience ?? 'INTERMEDIATE'}, location: ${profile.workoutLocation ?? 'GYM'}).${gymInfo}
 DB exercises: ${JSON.stringify(dbExercises.slice(0, 20))}.
 Return ONLY valid JSON:
 {"programName":"<name>","generalNotes":"<philosophy>","sessions":[{"weekNumber":1,"dayOfWeek":1,"sessionType":"PUSH","durationMin":60,"intensityLevel":"MODERATE","estimatedKcalBurn":350,"warmupNotes":"5 min","cooldownNotes":"5 min","exercises":[{"exerciseName":"Bench Press","primaryMuscles":["CHEST"],"secondaryMuscles":["TRICEPS"],"sets":4,"repsTarget":"8-12","restSeconds":90,"tempo":"3-0-1-0","notes":"Keep elbows at 45°"}]}]}`;
 
+          let systemPromptOverride = customPrompt?.basePrompt;
+          if (systemPromptOverride) {
+            systemPromptOverride = systemPromptOverride
+              .replace(/{goal}/g, profile.goal ?? 'HEALTHY')
+              .replace(/{experience}/g, profile.experience ?? 'INTERMEDIATE')
+              .replace(/{trainingDaysPerWeek}/g, String(profile.trainingDaysPerWeek ?? 3))
+              .replace(/{equipment}/g, profile.equipment?.join(', ') || 'Standard gym')
+              .replace(/{workoutLocation}/g, profile.workoutLocation ?? 'GYM')
+              .replace(/{repsTarget}/g, '8-12')
+              .replace(/{injuries}/g, profile.injuries ?? 'None');
+            if (gymInfo) {
+              systemPromptOverride += `\n${gymInfo}`;
+            }
+          }
+
           return generateJSONWithFallback<AiTrainingResponse>(
             { userId, taskType: 'TRAINING_PROGRAM', prompt },
-            { maxTokens: 12000 }
+            { systemPromptOverride, maxTokens: 12000 }
           );
         }
       });

@@ -74,9 +74,24 @@ interface Props {
 }
 
 const CARB_TYPE_CONFIG = {
-  HIGH: { color: 'bg-blue-500', label: 'High Carb', textColor: 'text-blue-600', icon: Zap },
-  MODERATE: { color: 'bg-amber-500', label: 'Moderate', textColor: 'text-amber-600', icon: Flame },
-  LOW: { color: 'bg-green-500', label: 'Low Carb', textColor: 'text-green-600', icon: Leaf }
+  HIGH: {
+    color: 'bg-blue-500/10 border-blue-500/20 text-blue-500',
+    label: 'High Carb',
+    textColor: 'text-blue-500',
+    icon: Zap
+  },
+  MODERATE: {
+    color: 'bg-amber-500/10 border-amber-500/20 text-amber-500',
+    label: 'Moderate',
+    textColor: 'text-amber-500',
+    icon: Flame
+  },
+  LOW: {
+    color: 'bg-green-500/10 border-green-500/20 text-green-500',
+    label: 'Low Carb',
+    textColor: 'text-green-500',
+    icon: Leaf
+  }
 };
 
 const PRIORITY_CONFIG = {
@@ -426,14 +441,16 @@ export function AdvancedMealFeatures({ mealPlanId, showUnifiedBuilder = false }:
                             : 'lowCarbDay';
                       const carbs = Math.round(carbData.macros[macroKey].carbs);
                       return (
-                        <div key={short} className='flex flex-col items-center gap-1'>
+                        <div key={short} className='flex flex-col items-center gap-1.5'>
                           <div
-                            className={`w-full rounded-md p-1.5 flex flex-col items-center ${config.color}`}
+                            className={`w-full rounded-xl p-1.5 flex flex-col items-center border ${config.color} shadow-2xs`}
                           >
-                            <Icon size={12} className='text-white' />
+                            <Icon size={12} className='stroke-[2.5]' />
                           </div>
-                          <span className='text-xs text-muted-foreground'>{short}</span>
-                          <span className='text-xs font-medium'>{carbs}g</span>
+                          <span className='text-[10px] uppercase font-bold text-muted-foreground'>
+                            {short}
+                          </span>
+                          <span className='text-xs font-bold tabular-nums'>{carbs}g</span>
                         </div>
                       );
                     })}

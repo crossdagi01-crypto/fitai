@@ -14,9 +14,10 @@
  */
 
 import { prisma } from '@/lib/prisma';
-import { PLAN_PRICING, USD_TO_ETB_FX_RATE, type SubscriptionPlanKey } from '@/lib/pricing';
+import { PLAN_PRICING, type SubscriptionPlanKey } from '@/lib/pricing';
 import { signExternalId } from '@/lib/security';
 import { logger } from '@/lib/logger';
+import { getUsdToEtbRate } from '@/lib/fx-rates';
 
 export type FinalizeResult =
   | { status: 'already_processed' }
@@ -28,6 +29,7 @@ interface ChapaTransactionMeta {
   plan?: string;
   referralId?: string;
   type?: string;
+  bnplPaymentId?: string;
 }
 
 interface VerifiedTransaction {
@@ -64,6 +66,7 @@ export async function finalizeVerifiedChapaTransaction(
   const plan = meta?.plan as SubscriptionPlanKey | undefined;
   const referralId = meta?.referralId;
   const isDeposit = meta?.type === 'deposit';
+  const isBnpl = meta?.type === 'bnpl' && !!meta?.bnplPaymentId;
 
   if (!userId || (!isDeposit && !plan)) {
     logger.warn(`${tag} Invalid transaction metadata`, { txRef, meta });
@@ -71,6 +74,9 @@ export async function finalizeVerifiedChapaTransaction(
   }
 
   const currentMonth = new Date().toISOString().substring(0, 7); // e.g. '2026-05'
+
+  // Fetch live FX rate before entering the transaction (async operations not allowed inside)
+  const USD_TO_ETB_FX_RATE = await getUsdToEtbRate();
 
   await prisma.$transaction(async (tx) => {
     // Concurrency Lock: Prevent race-condition balance updates
@@ -81,7 +87,110 @@ export async function finalizeVerifiedChapaTransaction(
       data: { id: txRef, provider: 'chapa' }
     });
 
-    if (isDeposit) {
+    // Create/update ChapaPayment record to keep Chapa payment history complete
+    const existingPayment = await tx.chapaPayment.findUnique({
+      where: { tx_ref: txRef }
+    });
+
+    if (existingPayment) {
+      await tx.chapaPayment.update({
+        where: { id: existingPayment.id },
+        data: { status: 'success', verifiedAt: new Date() }
+      });
+    } else {
+      await tx.chapaPayment.create({
+        data: {
+          userId,
+          reference: txRef,
+          tx_ref: txRef,
+          amount,
+          currency: currency || 'ETB',
+          status: 'success',
+          paymentType: isDeposit ? 'deposit' : isBnpl ? 'bnpl' : 'subscription',
+          verifiedAt: new Date()
+        }
+      });
+    }
+
+    let roundedUsdAmount = 0;
+
+    if (isBnpl) {
+      // ── BNPL Flow ──────────────────────────────────────────
+      const payment = await tx.bnplPayment.findUnique({
+        where: { id: meta.bnplPaymentId },
+        include: { plan: true }
+      });
+
+      if (!payment) {
+        throw new Error(`BNPL Payment not found: ${meta.bnplPaymentId}`);
+      }
+
+      const usdPaidAmount = currency === 'ETB' ? amount / USD_TO_ETB_FX_RATE : amount;
+      roundedUsdAmount = Math.round(usdPaidAmount * 100) / 100;
+
+      if (payment.status !== 'PAID') {
+        await tx.bnplPayment.update({
+          where: { id: payment.id },
+          data: {
+            status: 'PAID',
+            paidAt: new Date(),
+            txRef
+          }
+        });
+
+        await tx.subscriptionEvent.create({
+          data: {
+            userId,
+            referralId: referralId || null,
+            provider: 'chapa',
+            eventType: `bnpl_installment_${payment.installmentNo}`,
+            amount,
+            amountCents: Math.round(amount * 100),
+            currency: currency || 'ETB',
+            externalId: signExternalId(
+              userId,
+              `bnpl_installment_${payment.installmentNo}`,
+              amount,
+              currency || 'ETB',
+              txRef
+            ),
+            month: currentMonth
+          }
+        });
+
+        const updatedPaidCount = payment.plan.paidInstallments + 1;
+        const isCompleted = updatedPaidCount >= payment.plan.installments;
+
+        const nextUnpaid = await tx.bnplPayment.findFirst({
+          where: {
+            bnplPlanId: payment.bnplPlanId,
+            status: 'PENDING',
+            installmentNo: { gt: payment.installmentNo }
+          },
+          orderBy: { installmentNo: 'asc' }
+        });
+
+        await tx.bnplPlan.update({
+          where: { id: payment.bnplPlanId },
+          data: {
+            paidInstallments: updatedPaidCount,
+            status: isCompleted ? 'COMPLETED' : 'ACTIVE',
+            completedAt: isCompleted ? new Date() : null,
+            nextDueDate: nextUnpaid ? nextUnpaid.dueDate : payment.plan.nextDueDate
+          }
+        });
+
+        await tx.user.update({
+          where: { id: userId },
+          data: { plan: plan! }
+        });
+
+        logger.info(`${tag} BNPL Installment ${payment.installmentNo} paid successfully`, {
+          userId,
+          plan
+        });
+      }
+    } else if (isDeposit) {
       // ── Deposit Flow ──────────────────────────────────────
       await tx.subscriptionEvent.create({
         data: {
@@ -99,7 +208,10 @@ export async function finalizeVerifiedChapaTransaction(
 
       await tx.user.update({
         where: { id: userId },
-        data: { walletBalance: { increment: amount } }
+        data: {
+          walletBalance: { increment: amount },
+          walletBalanceCents: { increment: Math.round(amount * 100) }
+        }
       });
 
       logger.info(`${tag} Deposit credited`, { userId, amount, currency: currency || 'ETB' });
@@ -107,7 +219,7 @@ export async function finalizeVerifiedChapaTransaction(
       // ── Subscription Flow ─────────────────────────────────
       const planConfig = PLAN_PRICING[plan!];
       const usdPaidAmount = currency === 'ETB' ? amount / USD_TO_ETB_FX_RATE : planConfig.usdPrice;
-      const roundedUsdAmount = Math.round(usdPaidAmount * 100) / 100;
+      roundedUsdAmount = Math.round(usdPaidAmount * 100) / 100;
 
       await tx.subscriptionEvent.create({
         data: {
@@ -129,75 +241,75 @@ export async function finalizeVerifiedChapaTransaction(
       });
 
       logger.info(`${tag} Plan upgraded`, { userId, plan });
+    }
 
-      // ── Referral & Commission ─────────────────────────────
-      if (referralId) {
-        const referral = await tx.referral.findUnique({
+    // ── Referral & Commission (runs for both subscription and BNPL payments) ──
+    if (!isDeposit && referralId && roundedUsdAmount > 0) {
+      const referral = await tx.referral.findUnique({
+        where: { id: referralId },
+        include: { partner: true }
+      });
+
+      if (referral) {
+        const partner = referral.partner;
+        const commissionRate = partner.commissionRate || 0.15;
+        const roundedCommissionAmount = Math.round(roundedUsdAmount * commissionRate * 100) / 100;
+        const hasSplitPayout = !!partner.chapaSubaccountId;
+        const isPreviouslyPending = referral.status === 'PENDING';
+
+        await tx.referral.update({
           where: { id: referralId },
-          include: { partner: true }
+          data: {
+            status: 'ACTIVE',
+            lastActiveAt: new Date(),
+            ltv: { increment: roundedUsdAmount }
+          }
         });
 
-        if (referral) {
-          const partner = referral.partner;
-          const commissionRate = partner.commissionRate || 0.15;
-          const roundedCommissionAmount = Math.round(roundedUsdAmount * commissionRate * 100) / 100;
-          const hasSplitPayout = !!partner.chapaSubaccountId;
-          const isPreviouslyPending = referral.status === 'PENDING';
+        await tx.commission.create({
+          data: {
+            partnerId: partner.id,
+            referralId: referral.id,
+            amount: roundedCommissionAmount,
+            amountCents: Math.round(roundedCommissionAmount * 100),
+            month: currentMonth,
+            status: hasSplitPayout ? 'PAID' : 'PENDING',
+            paidAt: hasSplitPayout ? new Date() : null,
+            clientAmount: roundedUsdAmount,
+            fxRate: USD_TO_ETB_FX_RATE,
+            subscriptionEventId: txRef
+          }
+        });
 
-          await tx.referral.update({
-            where: { id: referralId },
-            data: {
-              status: 'ACTIVE',
-              lastActiveAt: new Date(),
-              ltv: { increment: roundedUsdAmount }
-            }
-          });
+        await tx.partner.update({
+          where: { id: partner.id },
+          data: {
+            totalEarned: { increment: roundedCommissionAmount },
+            ...(isPreviouslyPending ? { totalReferrals: { increment: 1 } } : {})
+          }
+        });
 
-          await tx.commission.create({
+        if (hasSplitPayout) {
+          await tx.partnerPayout.create({
             data: {
               partnerId: partner.id,
-              referralId: referral.id,
               amount: roundedCommissionAmount,
               amountCents: Math.round(roundedCommissionAmount * 100),
               month: currentMonth,
-              status: hasSplitPayout ? 'PAID' : 'PENDING',
-              paidAt: hasSplitPayout ? new Date() : null,
-              clientAmount: roundedUsdAmount,
-              fxRate: USD_TO_ETB_FX_RATE,
-              subscriptionEventId: txRef
+              status: 'PAID',
+              provider: 'chapa',
+              transferId: txRef,
+              processedAt: new Date(),
+              notes: `Split payout via Chapa subaccount ${partner.chapaSubaccountId}`
             }
-          });
-
-          await tx.partner.update({
-            where: { id: partner.id },
-            data: {
-              totalEarned: { increment: roundedCommissionAmount },
-              ...(isPreviouslyPending ? { totalReferrals: { increment: 1 } } : {})
-            }
-          });
-
-          if (hasSplitPayout) {
-            await tx.partnerPayout.create({
-              data: {
-                partnerId: partner.id,
-                amount: roundedCommissionAmount,
-                amountCents: Math.round(roundedCommissionAmount * 100),
-                month: currentMonth,
-                status: 'PAID',
-                provider: 'chapa',
-                transferId: txRef,
-                processedAt: new Date(),
-                notes: `Split payout via Chapa subaccount ${partner.chapaSubaccountId}`
-              }
-            });
-          }
-
-          logger.info(`${tag} Commission processed`, {
-            partnerId: partner.id,
-            commission: roundedCommissionAmount,
-            splitPayout: hasSplitPayout
           });
         }
+
+        logger.info(`${tag} Commission processed`, {
+          partnerId: partner.id,
+          commission: roundedCommissionAmount,
+          splitPayout: hasSplitPayout
+        });
       }
     }
   });

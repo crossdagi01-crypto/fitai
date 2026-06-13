@@ -129,7 +129,13 @@ function MuscleHighlighterWrapper({
 
 export function MuscleMapPanel({ primaryMuscles, secondaryMuscles, compact = false }: Props) {
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
-  const allWorked = [...primaryMuscles, ...secondaryMuscles];
+
+  const uniquePrimary = Array.from(new Set(primaryMuscles));
+  const uniqueSecondary = Array.from(new Set(secondaryMuscles)).filter(
+    (m) => !uniquePrimary.includes(m)
+  );
+
+  const allWorked = [...uniquePrimary, ...uniqueSecondary];
 
   if (allWorked.length === 0) {
     return compact ? null : (
@@ -148,17 +154,17 @@ export function MuscleMapPanel({ primaryMuscles, secondaryMuscles, compact = fal
     );
   }
 
-  const highlighterPrimary = primaryMuscles
+  const highlighterPrimary = uniquePrimary
     .map((m) => TO_HIGHLIGHTER[m])
     .filter(Boolean) as string[];
 
-  const highlighterSecondary = secondaryMuscles
+  const highlighterSecondary = uniqueSecondary
     .map((m) => TO_HIGHLIGHTER[m])
     .filter(Boolean) as string[];
 
   // For 3D mapping, translate names nicely
-  const primaryLabels = primaryMuscles.map((m) => MUSCLE_LABELS[m] ?? m);
-  const secondaryLabels = secondaryMuscles.map((m) => MUSCLE_LABELS[m] ?? m);
+  const primaryLabels = uniquePrimary.map((m) => MUSCLE_LABELS[m] ?? m);
+  const secondaryLabels = uniqueSecondary.map((m) => MUSCLE_LABELS[m] ?? m);
 
   return (
     <Card>
@@ -223,7 +229,7 @@ export function MuscleMapPanel({ primaryMuscles, secondaryMuscles, compact = fal
 
         {/* Muscle chips */}
         <div className='flex flex-wrap gap-1.5 mb-4'>
-          {primaryMuscles.map((m) => (
+          {uniquePrimary.map((m) => (
             <span
               key={m}
               className='rounded-full border border-[#4F8EF7]/30 bg-[#4F8EF7]/15 px-3 py-1 text-xs font-semibold text-[#4F8EF7]'
@@ -231,7 +237,7 @@ export function MuscleMapPanel({ primaryMuscles, secondaryMuscles, compact = fal
               {MUSCLE_LABELS[m] ?? m}
             </span>
           ))}
-          {secondaryMuscles.map((m) => (
+          {uniqueSecondary.map((m) => (
             <span
               key={m}
               className='rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground'

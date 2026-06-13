@@ -1,9 +1,10 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-// GET /api/admin/analytics - comprehensive analytics
+// GET /api/admin/analytics?type=overview|retention|revenue|partners
+// type=retention now uses real PostgreSQL cohort queries (Gap #31)
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
     const since = new Date();
     since.setDate(since.getDate() - days);
 
+    // ── Overview ──────────────────────────────────────────────────────────
     if (type === 'overview') {
       const [
         totalUsers,
@@ -37,12 +39,15 @@ export async function GET(req: NextRequest) {
           }
         }),
         prisma.subscriptionEvent.aggregate({
-          where: { eventType: 'invoice_paid', createdAt: { gte: since } },
+          where: {
+            eventType: { in: ['invoice_paid', 'subscription_created'] },
+            createdAt: { gte: since }
+          },
           _sum: { amount: true }
         }),
         prisma.subscriptionEvent.groupBy({
           by: ['month'],
-          where: { eventType: 'invoice_paid' },
+          where: { eventType: { in: ['invoice_paid', 'subscription_created'] } },
           _sum: { amount: true },
           orderBy: { month: 'desc' },
           take: 6
@@ -75,46 +80,101 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    // ── Real Cohort Retention + LTV (Gap #31) ──────────────────────────────
     if (type === 'retention') {
-      // Cohort retention: users who signed up in each week and are still active
-      const cohorts = [];
-      for (let w = 0; w < 8; w++) {
-        const cohortStart = new Date();
-        cohortStart.setDate(cohortStart.getDate() - (w + 1) * 7);
-        const cohortEnd = new Date(cohortStart);
-        cohortEnd.setDate(cohortStart.getDate() + 7);
+      const rows = await prisma.$queryRaw<
+        Array<{
+          cohort_month: string;
+          cohort_size: bigint;
+          retained_day1: bigint;
+          retained_day7: bigint;
+          retained_day30: bigint;
+          day1_rate: number;
+          day7_rate: number;
+          day30_rate: number;
+          avg_ltv_usd: number;
+        }>
+      >`
+        WITH cohorts AS (
+          SELECT
+            TO_CHAR(u."createdAt", 'YYYY-MM') AS cohort_month,
+            u.id                              AS user_id,
+            u."createdAt"                     AS registered_at
+          FROM "User" u
+          WHERE u."deletedAt" IS NULL AND u.role = 'CLIENT'
+        ),
+        activity AS (
+          SELECT ts."userId", ts."completedAt"
+          FROM "TrainingSession" ts
+          WHERE ts."completedAt" IS NOT NULL
+        ),
+        cohort_retention AS (
+          SELECT
+            c.cohort_month,
+            COUNT(DISTINCT c.user_id) AS cohort_size,
+            COUNT(DISTINCT CASE WHEN a."completedAt" BETWEEN c.registered_at
+              AND c.registered_at + INTERVAL '1 day'  THEN c.user_id END) AS retained_day1,
+            COUNT(DISTINCT CASE WHEN a."completedAt" BETWEEN c.registered_at
+              AND c.registered_at + INTERVAL '7 days' THEN c.user_id END) AS retained_day7,
+            COUNT(DISTINCT CASE WHEN a."completedAt" BETWEEN c.registered_at
+              AND c.registered_at + INTERVAL '30 days' THEN c.user_id END) AS retained_day30
+          FROM cohorts c
+          LEFT JOIN activity a ON a."userId" = c.user_id
+          GROUP BY c.cohort_month
+        ),
+        cohort_ltv AS (
+          SELECT
+            TO_CHAR(u."createdAt", 'YYYY-MM') AS cohort_month,
+            COALESCE(SUM(se.amount) / NULLIF(COUNT(DISTINCT u.id), 0), 0) AS avg_ltv_usd
+          FROM "User" u
+          LEFT JOIN "SubscriptionEvent" se
+            ON se."userId" = u.id AND se."eventType" IN ('invoice_paid', 'subscription_created')
+          WHERE u."deletedAt" IS NULL AND u.role = 'CLIENT'
+          GROUP BY TO_CHAR(u."createdAt", 'YYYY-MM')
+        )
+        SELECT
+          cr.cohort_month,
+          cr.cohort_size,
+          cr.retained_day1,
+          cr.retained_day7,
+          cr.retained_day30,
+          ROUND(CASE WHEN cr.cohort_size > 0
+            THEN cr.retained_day1  * 100.0 / cr.cohort_size ELSE 0 END, 1) AS day1_rate,
+          ROUND(CASE WHEN cr.cohort_size > 0
+            THEN cr.retained_day7  * 100.0 / cr.cohort_size ELSE 0 END, 1) AS day7_rate,
+          ROUND(CASE WHEN cr.cohort_size > 0
+            THEN cr.retained_day30 * 100.0 / cr.cohort_size ELSE 0 END, 1) AS day30_rate,
+          ROUND(CAST(cl.avg_ltv_usd AS NUMERIC), 2) AS avg_ltv_usd
+        FROM cohort_retention cr
+        JOIN cohort_ltv cl ON cl.cohort_month = cr.cohort_month
+        ORDER BY cr.cohort_month DESC
+        LIMIT 12
+      `;
 
-        const cohortUsers = await prisma.user.count({
-          where: { createdAt: { gte: cohortStart, lt: cohortEnd } }
-        });
-
-        const retainedDay7 = await prisma.user.count({
-          where: {
-            createdAt: { gte: cohortStart, lt: cohortEnd },
-            trainingSessions: {
-              some: {
-                completedAt: {
-                  gte: new Date(cohortStart.getTime() + 7 * 24 * 60 * 60 * 1000)
-                }
-              }
-            }
-          }
-        });
-
-        cohorts.push({
-          week: `Week -${w + 1}`,
-          cohortSize: cohortUsers,
-          day7Retention: cohortUsers > 0 ? Math.round((retainedDay7 / cohortUsers) * 100) : 0
-        });
-      }
-
-      return NextResponse.json({ cohorts });
+      return NextResponse.json({
+        cohorts: rows.map((r) => ({
+          month: r.cohort_month,
+          cohortSize: Number(r.cohort_size),
+          retained: {
+            day1: Number(r.retained_day1),
+            day7: Number(r.retained_day7),
+            day30: Number(r.retained_day30)
+          },
+          retentionRates: {
+            day1: Number(r.day1_rate),
+            day7: Number(r.day7_rate),
+            day30: Number(r.day30_rate)
+          },
+          avgLtvUsd: Number(r.avg_ltv_usd)
+        }))
+      });
     }
 
+    // ── Revenue breakdown ─────────────────────────────────────────────────
     if (type === 'revenue') {
       const revenueByMonth = await prisma.subscriptionEvent.groupBy({
         by: ['month', 'provider'],
-        where: { eventType: 'invoice_paid' },
+        where: { eventType: { in: ['invoice_paid', 'subscription_created'] } },
         _sum: { amount: true },
         _count: { id: true },
         orderBy: { month: 'desc' },
@@ -123,7 +183,10 @@ export async function GET(req: NextRequest) {
 
       const revenueByPlan = await prisma.subscriptionEvent.groupBy({
         by: ['month'],
-        where: { eventType: 'invoice_paid', createdAt: { gte: since } },
+        where: {
+          eventType: { in: ['invoice_paid', 'subscription_created'] },
+          createdAt: { gte: since }
+        },
         _sum: { amount: true },
         _count: { id: true }
       });
@@ -140,6 +203,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    // ── Partners breakdown ────────────────────────────────────────────────
     if (type === 'partners') {
       const partners = await prisma.partner.findMany({
         include: {

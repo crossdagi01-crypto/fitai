@@ -1,10 +1,10 @@
-import PageContainer from '@/components/layout/page-container';
+import LoadingContainer from '@/components/layout/loading-container';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function BillingLoading() {
   return (
-    <PageContainer>
+    <LoadingContainer>
       <div className='space-y-6 max-w-5xl mx-auto'>
         {/* Header */}
         <div className='space-y-2'>
@@ -46,6 +46,6 @@ export default function BillingLoading() {
           ))}
         </div>
       </div>
-    </PageContainer>
+    </LoadingContainer>
   );
 }

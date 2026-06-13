@@ -5,6 +5,7 @@ import { generateMealPlan } from '@/lib/ai/meal-plan-generator';
 import { validateMealPlanSafety } from '@/lib/ai/safety-validator';
 import { generateCoachReview, assignCoach } from '@/lib/ai/persona-engine';
 import { rejectIfAiRateLimited } from '@/lib/rate-limit';
+import { calculateMacros } from '@/lib/utils/tdee';
 import { NextResponse } from 'next/server';
 
 export async function POST() {
@@ -33,6 +34,13 @@ export async function POST() {
     });
     const weekNumber = existingPlans + 1;
 
+    const calculated = calculateMacros(
+      profile.weightKg ?? 70,
+      profile.bodyFatPct,
+      profile.goal ?? 'HEALTHY',
+      profile.tdee ?? 2000
+    );
+
     const generated = await generateMealPlan(session.user.id, {
       userName: user.name ?? 'User',
       age: profile.age ?? 25,
@@ -40,10 +48,10 @@ export async function POST() {
       weightKg: profile.weightKg ?? 70,
       heightCm: profile.heightCm ?? 170,
       goal: profile.goal ?? 'HEALTHY',
-      targetKcal: profile.tdee ?? 2000,
-      targetProtein: Math.round((profile.weightKg ?? 70) * 1.8),
-      targetCarbs: Math.round(((profile.tdee ?? 2000) * 0.45) / 4),
-      targetFat: Math.round(((profile.tdee ?? 2000) * 0.28) / 9),
+      targetKcal: calculated.calories,
+      targetProtein: calculated.protein,
+      targetCarbs: calculated.carbs,
+      targetFat: calculated.fat,
       restrictions: dietary.restrictions,
       allergies: dietary.allergies,
       cuisines: dietary.cuisines,
@@ -67,11 +75,15 @@ export async function POST() {
             weekNumber,
             startDate: new Date(),
             endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-            totalKcal: generated.totalKcal,
+            totalKcal: Math.round(
+              (generated.proteinG || 0) * 4 +
+                (generated.carbsG || 0) * 4 +
+                (generated.fatG || 0) * 9
+            ),
             proteinG: generated.proteinG,
             carbsG: generated.carbsG,
             fatG: generated.fatG,
-            status: safety.passed ? 'UNDER_REVIEW' : 'FLAGGED',
+            status: safety.passed ? 'APPROVED' : 'FLAGGED',
             safetyWarnings: safety.warnings,
             safetyBlockers: safety.blockers,
             shoppingList: generated.shoppingList as object,
@@ -89,7 +101,9 @@ export async function POST() {
               mealNumber: meal.mealNumber,
               mealName: meal.mealName,
               scheduledAt: meal.scheduledAt,
-              totalKcal: meal.totalKcal,
+              totalKcal: Math.round(
+                (meal.proteinG || 0) * 4 + (meal.carbsG || 0) * 4 + (meal.fatG || 0) * 9
+              ),
               proteinG: meal.proteinG,
               carbsG: meal.carbsG,
               fatG: meal.fatG
@@ -103,7 +117,9 @@ export async function POST() {
                 foodId: f.foodId,
                 foodName: f.foodName,
                 amountG: f.amountG,
-                calories: f.calories,
+                calories: Math.round(
+                  (f.proteinG || 0) * 4 + (f.carbsG || 0) * 4 + (f.fatG || 0) * 9
+                ),
                 proteinG: f.proteinG,
                 carbsG: f.carbsG,
                 fatG: f.fatG
@@ -118,7 +134,9 @@ export async function POST() {
           coachId: coachId as Parameters<typeof generateCoachReview>[0]['coachId'],
           userName: user.name?.split(' ')[0] ?? 'there',
           weekNumber,
-          totalKcal: generated.totalKcal,
+          totalKcal: Math.round(
+            (generated.proteinG || 0) * 4 + (generated.carbsG || 0) * 4 + (generated.fatG || 0) * 9
+          ),
           goal: profile.goal ?? 'HEALTHY',
           warnings: safety.warnings,
           proteinG: generated.proteinG,
@@ -137,7 +155,7 @@ export async function POST() {
             });
             await prisma.mealPlan.update({
               where: { id: plan.id },
-              data: { status: safety.passed ? 'UNDER_REVIEW' : 'FLAGGED' }
+              data: { status: safety.passed ? 'APPROVED' : 'FLAGGED' }
             });
           })
           .catch((e) => logger.error('[MEALS_GENERATE] Coach review generation failed', e));

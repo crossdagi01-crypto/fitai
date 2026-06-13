@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { BarGraph } from '@/features/overview/components/bar-graph';
 import {
-  aggregateTimeframeData,
+  aggregateSignupData,
   getStartDateForTimeframe
 } from '@/features/overview/utils/timeframe-aggregator';
 
@@ -15,23 +15,25 @@ export default async function BarStats({
 
   const startDate = getStartDateForTimeframe(timeframe);
 
+  // Fetch ALL users (not just CLIENTs) to show real signup data
   const users = await prisma.user.findMany({
     where: {
-      role: 'CLIENT',
+      deletedAt: null,
       createdAt: { gte: startDate }
     },
     select: {
       plan: true,
+      role: true,
       createdAt: true
     }
   });
 
-  const { chartData, subTitle, timeframeLabel } = aggregateTimeframeData(timeframe, users);
+  const { chartData, subTitle, timeframeLabel } = aggregateSignupData(timeframe, users);
 
   return (
     <BarGraph
       data={chartData}
-      title='Client Signups'
+      title='All Signups'
       subTitle={subTitle}
       timeframeLabel={timeframeLabel}
     />

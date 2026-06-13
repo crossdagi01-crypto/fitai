@@ -12,7 +12,7 @@ This file provides essential information for AI coding agents working on this pr
 - **Language**: TypeScript 5.7
 - **Styling**: Tailwind CSS v4
 - **UI Components**: shadcn/ui (New York style)
-- **Authentication**: Clerk (with Organizations/Billing support)
+- **Authentication**: NextAuth v5 (with Prisma adapter, Google OAuth, email/password, admin impersonation)
 - **Error Tracking**: Sentry
 - **Charts**: Recharts
 - **Containerization**: Docker (Node.js & Bun Dockerfiles)
@@ -53,10 +53,13 @@ The project follows a feature-based folder structure designed for scalability in
 
 ### Authentication & Authorization
 
-- Clerk for authentication and user management
-- Clerk Organizations for multi-tenant workspaces
-- Clerk Billing for subscription management (B2B)
-- Client-side RBAC for navigation visibility
+- NextAuth v5 (next-auth@5.0.0-beta.31) with Prisma adapter for PostgreSQL
+- Google OAuth provider + Email/Password credentials provider
+- Soft-delete aware authentication (checks `User.deletedAt`)
+- Admin impersonation with 45-minute session limits (logged in audit log)
+- JWT-based sessions with 30-day token lifetime
+- Role-refresh mechanism every 5 minutes for permission changes
+- Client-side RBAC for navigation visibility (checked via `useFilteredNavItems()` hook)
 
 ### Data & APIs
 
@@ -151,7 +154,7 @@ The project follows a feature-based folder structure designed for scalability in
     └── themes/            # Individual theme files
 
 /docs                      # Documentation
-│   ├── clerk_setup.md     # Clerk configuration guide
+│   ├── nextauth-setup.md  # NextAuth v5 configuration guide
 │   ├── nav-rbac.md        # Navigation RBAC documentation
 │   └── themes.md          # Theme customization guide
 
@@ -173,7 +176,7 @@ Dockerfile.bun             # Bun production Dockerfile
 bun install
 
 # Development server
-bun run dev          # Starts at http://localhost:3000
+bun run dev          # Starts at http://localhost:3001
 
 # Build for production
 bun run build
@@ -200,17 +203,50 @@ bun run prepare      # Install Husky hooks
 
 Copy `env.example.txt` to `.env.local` and configure:
 
-### Required for Authentication (Clerk)
+### Required for Authentication (NextAuth v5)
 
 ```env
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
-CLERK_SECRET_KEY=sk_...
+# NextAuth Secret (generate: openssl rand -base64 32)
+AUTH_SECRET=your-super-secret-key-min-32-chars
 
-# Redirect URLs
-NEXT_PUBLIC_CLERK_SIGN_IN_URL="/auth/sign-in"
-NEXT_PUBLIC_CLERK_SIGN_UP_URL="/auth/sign-up"
-NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL="/dashboard/overview"
-NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL="/dashboard/overview"
+# NextAuth URL (for session callbacks)
+NEXTAUTH_URL=http://localhost:3001  # or your production URL
+
+# Trust localhost in development
+AUTH_TRUST_HOST=true
+
+# Google OAuth (get from https://console.cloud.google.com/apis/credentials)
+AUTH_GOOGLE_ID=your-google-client-id.apps.googleusercontent.com
+AUTH_GOOGLE_SECRET=your-google-client-secret
+
+# Database (PostgreSQL)
+DATABASE_URL=postgresql://user:password@localhost:5432/fitlife_ai
+DIRECT_URL=postgresql://user:password@localhost:5432/fitlife_ai
+```
+
+### Required for Payments (Chapa - Ethiopia)
+
+```env
+CHAPA_SECRET_KEY=your_chapa_secret_key
+CHAPA_API_KEY=your_chapa_api_key  # Fallback if CHAPA_SECRET_KEY not set
+CHAPA_WEBHOOK_SECRET=your_webhook_secret
+```
+
+### AI Integration (OpenRouter + Gemini Fallback)
+
+```env
+# OpenRouter (required)
+OPENROUTER_API_KEY=your_openrouter_api_key
+
+# Gemini API Keys (multi-key pool for rate limiting)
+GEMINI_API_KEY_0=your_gemini_key_0
+GEMINI_API_KEY_1=your_gemini_key_1
+# ... up to GEMINI_API_KEY_10
+
+# Model selection
+GEMINI_MODEL_LITE=gemini-2.0-flash-lite
+GEMINI_MODEL_FLASH=gemini-2.0-flash
+GEMINI_MODEL_PRO=gemini-1.5-pro
 ```
 
 ### Optional for Error Tracking (Sentry)
@@ -223,7 +259,7 @@ SENTRY_AUTH_TOKEN=sntrys_...
 NEXT_PUBLIC_SENTRY_DISABLED="false"  # Set to "true" to disable in dev
 ```
 
-**Note**: Clerk supports "keyless mode" - the app works without API keys for initial development.
+See `.env.example` for complete list of all environment variables.
 
 ---
 
@@ -335,7 +371,7 @@ export const navGroups: NavGroup[] = [
 
 ### Client-Side Filtering
 
-The `useFilteredNavItems()` hook in `src/hooks/use-nav.ts` filters navigation client-side using Clerk's `useOrganization()` and `useUser()` hooks. This is for UX only - actual security checks must happen server-side.
+The `useFilteredNavItems()` hook in `src/hooks/use-nav.ts` filters navigation client-side using NextAuth's `useSession()` hook. This checks the user's role and plan from the session JWT. This is for UX only - actual security checks must happen server-side via `auth()` middleware.
 
 ---
 
@@ -343,38 +379,54 @@ The `useFilteredNavItems()` hook in `src/hooks/use-nav.ts` filters navigation cl
 
 ### Protected Routes
 
-Dashboard routes use Clerk's middleware pattern. Pages that require organization:
+Dashboard routes use NextAuth's `auth()` middleware. All routes under `/dashboard` and `/onboarding` are protected via `src/middleware.ts`. For route-level checks:
 
 ```tsx
-import { auth } from '@clerk/nextjs';
+import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 
 export default async function Page() {
-  const { orgId } = await auth();
-  if (!orgId) redirect('/dashboard/workspaces');
-  // ...
+  const session = await auth();
+  if (!session?.user?.id) redirect('/auth/sign-in');
+  if (session.user.role !== 'ADMIN') redirect('/dashboard/overview');
+  // ... ADMIN-only page
 }
 ```
 
 ### Plan/Feature Protection
 
-Use Clerk's `<Protect>` component for client-side:
+For client-side conditional rendering based on subscription tier:
 
 ```tsx
-import { Protect } from '@clerk/nextjs';
+import { useSession } from 'next-auth/react';
 
-<Protect plan='pro' fallback={<UpgradePrompt />}>
-  <PremiumContent />
-</Protect>;
+function PremiumFeature() {
+  const { data: session } = useSession();
+  const isPro = session?.user?.plan === 'PRO' || session?.user?.plan === 'ELITE';
+  
+  if (!isPro) {
+    return <UpgradePrompt />;
+  }
+  
+  return <PremiumContent />;
+}
 ```
 
-Use `has()` function for server-side checks:
+For server-side checks:
 
 ```tsx
-import { auth } from '@clerk/nextjs';
+import { auth } from '@/lib/auth';
 
-const { has } = await auth();
-const hasFeature = has({ feature: 'premium_access' });
+export default async function Page() {
+  const session = await auth();
+  const isPro = session?.user?.plan === 'PRO' || session?.user?.plan === 'ELITE';
+  
+  if (!isPro) {
+    return <UpgradePrompt />;
+  }
+  
+  return <PremiumContent />;
+}
 ```
 
 ---
@@ -553,10 +605,16 @@ Recommended test locations:
 
 Ensure these are set in your deployment platform:
 
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-- `CLERK_SECRET_KEY`
+- `AUTH_SECRET` (generate: `openssl rand -base64 32`)
+- `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (Google OAuth)
+- `NEXTAUTH_URL` (set to your production domain)
+- `DATABASE_URL` and `DIRECT_URL` (PostgreSQL)
+- `CHAPA_SECRET_KEY` and `CHAPA_WEBHOOK_SECRET` (Payments)
+- `OPENROUTER_API_KEY` (AI generation)
+- `GEMINI_API_KEY_*` (Gemini fallback pool)
 - All `NEXT_PUBLIC_*` variables for client-side access
 - `SENTRY_*` variables if using error tracking
+- `RESEND_API_KEY` (Email notifications)
 
 ### Docker
 
@@ -570,7 +628,7 @@ Both use `output: 'standalone'` in `next.config.ts`. Pass `NEXT_PUBLIC_*` vars a
 ### Build Considerations
 
 - Output: `standalone` (optimized for Docker/self-hosting)
-- Images: Configured for `api.slingacademy.com`, `img.clerk.com`, `clerk.com`
+- Images: Configured for `api.slingacademy.com`, `lh3.googleusercontent.com` (Google avatars), `avatars.githubusercontent.com`
 - Sentry source maps uploaded automatically in CI
 
 ---
@@ -584,7 +642,6 @@ A single `scripts/cleanup.js` file handles removal of optional features:
 node scripts/cleanup.js --interactive
 
 # Remove specific features
-node scripts/cleanup.js clerk           # Remove auth/org/billing
 node scripts/cleanup.js kanban          # Remove kanban board
 node scripts/cleanup.js chat            # Remove messaging UI
 node scripts/cleanup.js notifications   # Remove notification center
@@ -710,10 +767,19 @@ See "Theming System" section above or `docs/themes.md`.
 - Ensure using Tailwind CSS v4 syntax (`@import 'tailwindcss'`)
 - Check `postcss.config.js` uses `@tailwindcss/postcss`
 
-**Clerk keyless mode popup**
+**Session not persisting across pages**
 
-- Normal in development without API keys
-- Click popup to claim application or set env variables
+- Ensure `AUTH_SECRET` is set (generate: `openssl rand -base64 32`)
+- Check database connection is working (`DATABASE_URL`)
+- Verify `AUTH_TRUST_HOST=true` in development
+- Clear browser cookies and try again
+
+**Google OAuth not working**
+
+- Generate OAuth credentials at: https://console.cloud.google.com/apis/credentials
+- Set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`
+- Add `http://localhost:3001/api/auth/callback/google` to authorized redirect URIs in Google Console
+- For production, add `https://yourdomain.com/api/auth/callback/google`
 
 **Theme not applying**
 
@@ -730,10 +796,12 @@ See "Theming System" section above or `docs/themes.md`.
 ## External Documentation
 
 - [Next.js App Router](https://nextjs.org/docs/app)
-- [Clerk Next.js SDK](https://clerk.com/docs/references/nextjs)
+- [NextAuth v5 Documentation](https://next-auth.js.org/)
+- [Prisma ORM](https://www.prisma.io/docs/)
 - [shadcn/ui](https://ui.shadcn.com/docs)
 - [Tailwind CSS v4](https://tailwindcss.com/docs)
 - [TanStack Table](https://tanstack.com/table/latest)
+- [TanStack React Query](https://tanstack.com/query/latest)
 - [Sentry Next.js](https://docs.sentry.io/platforms/javascript/guides/nextjs/)
 
 ---

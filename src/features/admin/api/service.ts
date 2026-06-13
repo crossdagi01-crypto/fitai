@@ -70,7 +70,7 @@ export async function getAllClientsPaginated(
   const take = pagination.pageSize;
 
   const where = {
-    role: 'CLIENT' as const,
+    deletedAt: null,
     ...(filters.search
       ? {
           OR: [

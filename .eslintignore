@@ -1,0 +1,10 @@
+temp-repos/
+scratch/
+playwright-report/
+test-results/
+.next/
+out/
+build/
+coverage/
+**/temp-repos/**
+**/scratch/**

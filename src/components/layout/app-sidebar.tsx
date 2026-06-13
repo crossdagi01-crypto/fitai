@@ -74,6 +74,12 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
     if (label === 'partner') {
       return role === 'partner' || role === 'admin';
     }
+    if (label === 'coach') {
+      return role === 'coach' || role === 'admin' || role === 'client';
+    }
+    if (label === 'gym & cafe') {
+      return role === 'gym' || role === 'cafe' || role === 'admin';
+    }
     return true;
   });
 
@@ -102,7 +108,9 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
                     )}
                   </span>
                   <span className='text-muted-foreground truncate text-xs capitalize'>
-                    {userRole.toLowerCase()} plan
+                    {userRole === 'CLIENT'
+                      ? `${((session?.user as any)?.plan || 'FREE').toLowerCase()} plan`
+                      : `${userRole.toLowerCase()} portal`}
                   </span>
                 </div>
               </Link>
@@ -127,6 +135,12 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
                   return null;
                 }
 
+                const isCoachPortal = item.title === 'Coach Dashboard';
+                const displayTitle =
+                  isCoachPortal && userRole !== 'COACH' && userRole !== 'ADMIN'
+                    ? 'Become a Coach'
+                    : item.title;
+
                 const Icon = item.icon ? Icons[item.icon as keyof typeof Icons] : Icons.logo;
                 return item?.items && item?.items?.length > 0 ? (
                   <Collapsible
@@ -139,9 +153,9 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
                   >
                     <SidebarMenuItem>
                       <CollapsibleTrigger asChild>
-                        <SidebarMenuButton tooltip={item.title} isActive={pathname === item.url}>
+                        <SidebarMenuButton tooltip={displayTitle} isActive={pathname === item.url}>
                           {item.icon && <Icon />}
-                          <span>{item.title}</span>
+                          <span>{displayTitle}</span>
                           <Icons.chevronRight className='ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90' />
                         </SidebarMenuButton>
                       </CollapsibleTrigger>
@@ -172,12 +186,12 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
-                      tooltip={item.title}
+                      tooltip={displayTitle}
                       isActive={pathname === item.url}
                     >
                       <Link href={item.url}>
                         <Icon />
-                        <span>{item.title}</span>
+                        <span>{displayTitle}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

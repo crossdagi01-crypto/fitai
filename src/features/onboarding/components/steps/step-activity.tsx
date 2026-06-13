@@ -110,6 +110,7 @@ export function StepActivity({ data, onUpdate }: StepProps) {
         <textarea
           id='onboarding-injuries'
           placeholder='e.g. Bad left knee, lower back pain...'
+          aria-label='Injuries or limitations'
           value={data.injuries}
           onChange={(e) => onUpdate({ injuries: e.target.value })}
           rows={2}

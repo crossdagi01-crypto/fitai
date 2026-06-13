@@ -14,6 +14,7 @@ import { GamificationCard } from '@/features/overview/components/gamification-ca
 import { HabitsCheckinCard } from '@/features/overview/components/habits-checkin-card';
 import { UserDashboardAd } from '@/features/overview/components/user-dashboard-ad';
 import { CustomIcons } from '@/components/custom-icons';
+import { calculateMacros } from '@/lib/utils/tdee';
 
 export const metadata: Metadata = {
   title: 'Dashboard — FitLife AI',
@@ -24,7 +25,12 @@ export default async function DashboardOverviewPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
 
-  if (session.user.role === 'PARTNER') {
+  const partner = await prisma.partner.findUnique({
+    where: { userId: session.user.id },
+    select: { id: true }
+  });
+
+  if (session.user.role === 'PARTNER' || partner) {
     redirect('/dashboard/partner');
   }
 
@@ -100,6 +106,31 @@ export default async function DashboardOverviewPage() {
     { calories: 0, protein: 0, carbs: 0, fat: 0 }
   );
 
+  const calculated = calculateMacros(
+    user.profile?.weightKg ?? 70,
+    user.profile?.bodyFatPct ?? null,
+    user.profile?.goal ?? 'HEALTHY',
+    user.profile?.tdee ?? 2000
+  );
+
+  const todayTargets =
+    currentMealPlan && todayMeals.length > 0
+      ? todayMeals.reduce(
+          (acc, meal) => ({
+            calories: acc.calories + (meal.totalKcal ?? 0),
+            protein: acc.protein + (meal.proteinG ?? 0),
+            carbs: acc.carbs + (meal.carbsG ?? 0),
+            fat: acc.fat + (meal.fatG ?? 0)
+          }),
+          { calories: 0, protein: 0, carbs: 0, fat: 0 }
+        )
+      : {
+          calories: calculated.calories,
+          protein: calculated.protein,
+          carbs: calculated.carbs,
+          fat: calculated.fat
+        };
+
   return (
     <PageContainer>
       <div className='space-y-6'>
@@ -169,15 +200,7 @@ export default async function DashboardOverviewPage() {
           {/* Right 1/3 */}
           <div className='space-y-6'>
             {/* Macro progress */}
-            <MacroProgressCard
-              consumed={todayMacros}
-              targets={{
-                calories: user.profile?.tdee ?? 2000,
-                protein: Math.round((user.profile?.weightKg ?? 70) * 1.8),
-                carbs: Math.round(((user.profile?.tdee ?? 2000) * 0.45) / 4),
-                fat: Math.round(((user.profile?.tdee ?? 2000) * 0.28) / 9)
-              }}
-            />
+            <MacroProgressCard consumed={todayMacros} targets={todayTargets} />
 
             {/* Weekly muscle map */}
             <WeeklyMuscleMap userId={user.id} />

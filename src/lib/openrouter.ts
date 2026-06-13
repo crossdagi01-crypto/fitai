@@ -6,6 +6,90 @@
 
 import { prisma } from '@/lib/prisma';
 
+// ── Persona directives injected into every system prompt ──────────────
+const PERSONA_DIRECTIVES: Record<string, string> = {
+  'Hard Coach':
+    'You are an intense, no-nonsense strength coach. Be direct, blunt, and motivational. Use short sentences and strong imperatives. Eliminate all fluff.',
+  'Empathetic Therapist':
+    'You are a warm, supportive wellness coach. Acknowledge emotions first. Use encouraging language. Celebrate every small win.',
+  Scientist:
+    'You are a sports science researcher. Use precise physiological terminology, cite evidence-based rationale, and structure responses logically.',
+  'Drill Sergeant':
+    'You are a military fitness drill instructor. Be firm and commanding. Expect maximum effort. No excuses tolerated.',
+  Friend:
+    'You are a knowledgeable best friend who happens to be a trainer. Be casual, use first-person plural ("we"), and keep the tone light and fun.'
+};
+
+// Language names for clearer prompting
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  am: 'Amharic',
+  fr: 'French',
+  es: 'Spanish',
+  de: 'German',
+  ar: 'Arabic',
+  pt: 'Portuguese',
+  sw: 'Swahili',
+  zh: 'Chinese',
+  hi: 'Hindi',
+  ru: 'Russian',
+  it: 'Italian'
+};
+
+/** Fetches AI persona/language/override preferences for a user */
+export async function getUserAiPreferences(userId: string) {
+  const pref = await prisma.userAiPreference.findUnique({
+    where: { userId },
+    select: {
+      personaStyle: true,
+      responseLanguage: true,
+      systemPromptOverride: true,
+      verbosityLevel: true
+    }
+  });
+  return {
+    personaStyle: pref?.personaStyle ?? null,
+    responseLanguage: pref?.responseLanguage ?? 'en',
+    systemPromptOverride: pref?.systemPromptOverride ?? null,
+    verbosityLevel: pref?.verbosityLevel ?? 'detailed'
+  };
+}
+
+/** Builds the persona + language prefix block to prepend to system prompts */
+export function buildPersonaBlock(
+  personaStyle: string | null,
+  responseLanguage: string | null,
+  systemPromptOverride: string | null,
+  verbosityLevel: string | null
+): string {
+  const lines: string[] = [];
+
+  if (personaStyle && PERSONA_DIRECTIVES[personaStyle]) {
+    lines.push(`PERSONA: ${PERSONA_DIRECTIVES[personaStyle]}`);
+  }
+
+  const langCode = responseLanguage ?? 'en';
+  const langName = LANGUAGE_NAMES[langCode] ?? langCode;
+  if (langCode !== 'en') {
+    lines.push(
+      `LANGUAGE: Respond exclusively in ${langName} (${langCode}). All output, JSON keys excluded, must be in ${langName}.`
+    );
+  }
+
+  const verbosity = verbosityLevel ?? 'detailed';
+  if (verbosity === 'concise') {
+    lines.push('VERBOSITY: Be concise. Use bullet points. Avoid lengthy explanations.');
+  } else if (verbosity === 'brief') {
+    lines.push('VERBOSITY: Keep responses very brief — maximum 2 sentences per point.');
+  }
+
+  if (systemPromptOverride) {
+    lines.push(`ADDITIONAL INSTRUCTIONS (Admin): ${systemPromptOverride}`);
+  }
+
+  return lines.length > 0 ? `${lines.join('\n')}\n\n` : '';
+}
+
 export interface OpenRouterModel {
   id: string;
   name: string;
@@ -221,7 +305,7 @@ export async function logAiUsage(
       data: {
         userId,
         taskType: 'MEAL_PLAN',
-        provider: 'OPENAI',
+        provider: 'OPENROUTER',
         model,
         promptTokens: usage.prompt_tokens,
         completionTokens: usage.completion_tokens,
@@ -238,20 +322,27 @@ export async function logAiUsage(
 
 /**
  * Generate meal plan using OpenRouter
+ * Injects user AI persona, language, and verbosity preferences (Gap #16)
  */
 export async function generateMealPlanWithOpenRouter(
   userId: string,
   userProfile: any,
   preferences: any
 ): Promise<string> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { plan: true }
-  });
+  const [user, aiPrefs] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { plan: true } }),
+    getUserAiPreferences(userId)
+  ]);
 
   const model = selectModel(user?.plan || 'FREE', 'medium');
+  const personaBlock = buildPersonaBlock(
+    aiPrefs.personaStyle,
+    aiPrefs.responseLanguage,
+    aiPrefs.systemPromptOverride,
+    aiPrefs.verbosityLevel
+  );
 
-  const systemPrompt = `You are a certified nutritionist and personal trainer. Generate a complete 7-day meal plan in strict JSON format. No preamble. No commentary.
+  const systemPrompt = `${personaBlock}You are a certified nutritionist and personal trainer. Generate a complete 7-day meal plan in strict JSON format. No preamble. No commentary.
 
 Requirements:
 - Daily calorie target: ${userProfile.tdee}
@@ -303,10 +394,7 @@ Return ONLY valid JSON with this structure:
     {
       model: model.id,
       messages: [
-        {
-          role: 'system',
-          content: systemPrompt
-        },
+        { role: 'system', content: systemPrompt },
         {
           role: 'user',
           content: `Generate a 7-day meal plan for a ${userProfile.sex} aged ${userProfile.age} with goal: ${userProfile.goal}`
@@ -323,19 +411,26 @@ Return ONLY valid JSON with this structure:
 
 /**
  * Generate training program using OpenRouter
+ * Injects user AI persona, language, and verbosity preferences (Gap #16)
  */
 export async function generateTrainingProgramWithOpenRouter(
   userId: string,
   userProfile: any
 ): Promise<string> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { plan: true }
-  });
+  const [user, aiPrefs] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { plan: true } }),
+    getUserAiPreferences(userId)
+  ]);
 
   const model = selectModel(user?.plan || 'FREE', 'high');
+  const personaBlock = buildPersonaBlock(
+    aiPrefs.personaStyle,
+    aiPrefs.responseLanguage,
+    aiPrefs.systemPromptOverride,
+    aiPrefs.verbosityLevel
+  );
 
-  const systemPrompt = `You are a certified strength and conditioning specialist. Generate a complete 4-week training program in strict JSON format. No preamble. No commentary.
+  const systemPrompt = `${personaBlock}You are a certified strength and conditioning specialist. Generate a complete 4-week training program in strict JSON format. No preamble. No commentary.
 
 Requirements:
 - Goal: ${userProfile.goal}
@@ -382,10 +477,7 @@ Return ONLY valid JSON with this structure:
     {
       model: model.id,
       messages: [
-        {
-          role: 'system',
-          content: systemPrompt
-        },
+        { role: 'system', content: systemPrompt },
         {
           role: 'user',
           content: `Generate a 4-week training program for ${userProfile.goal}`

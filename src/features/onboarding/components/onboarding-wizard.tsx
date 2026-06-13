@@ -105,15 +105,20 @@ export default function OnboardingWizard() {
   const [direction, setDirection] = useState(1);
   const [loadingStep, setLoadingStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   // Load saved state on mount (Save/Resume)
   useEffect(() => {
+    setMounted(true);
     if (typeof window !== 'undefined') {
       const savedData = localStorage.getItem('onboarding_data');
       const savedStep = localStorage.getItem('onboarding_step');
       if (savedData) {
         try {
-          setData(JSON.parse(savedData));
+          const parsed = JSON.parse(savedData);
+          if (parsed && typeof parsed === 'object') {
+            setData((prev) => ({ ...prev, ...parsed }));
+          }
         } catch (e) {
           console.error('Failed to parse onboarding data', e);
         }
@@ -232,7 +237,10 @@ export default function OnboardingWizard() {
         body: JSON.stringify(data)
       });
 
-      if (!res.ok) throw new Error('Failed to save onboarding data');
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to save onboarding data');
+      }
 
       // 2. Generate meal plan and training program in parallel during the loading screen
       await Promise.all([
@@ -409,28 +417,36 @@ export default function OnboardingWizard() {
       </div>
 
       {/* Step Content */}
-      <div className='w-full max-w-lg'>
-        <AnimatePresence mode='wait' custom={direction}>
-          <motion.div
-            key={step}
-            custom={direction}
-            initial={{ opacity: 0, x: direction * 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: direction * -40 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-          >
-            <div className='rounded-2xl border bg-card p-6 shadow-sm relative'>
-              <CurrentStep data={data} onUpdate={updateData} />
+      <div className='w-full max-w-lg min-h-[350px]'>
+        {mounted ? (
+          <AnimatePresence mode='wait' custom={direction}>
+            <motion.div
+              key={step}
+              custom={direction}
+              initial={{ opacity: 0, x: direction * 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: direction * -40 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+            >
+              <div className='rounded-2xl border bg-card p-6 shadow-sm relative'>
+                <CurrentStep data={data} onUpdate={updateData} />
 
-              {/* Field validation error feedback */}
-              {error && (
-                <div className='mt-4 p-3 rounded-lg bg-destructive/10 text-destructive text-xs font-semibold flex items-center gap-2 animate-shake'>
-                  <span>⚠️</span> {error}
-                </div>
-              )}
+                {/* Field validation error feedback */}
+                {error && (
+                  <div className='mt-4 p-3 rounded-lg bg-destructive/10 text-destructive text-xs font-semibold flex items-center gap-2 animate-shake'>
+                    <span>⚠️</span> {error}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        ) : (
+          <div className='rounded-2xl border bg-card p-6 shadow-sm min-h-[350px] flex items-center justify-center'>
+            <div className='animate-pulse text-muted-foreground text-sm font-medium'>
+              Loading your profile setup...
             </div>
-          </motion.div>
-        </AnimatePresence>
+          </div>
+        )}
       </div>
 
       {/* Navigation */}

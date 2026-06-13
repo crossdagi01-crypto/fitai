@@ -328,6 +328,44 @@ export async function POST(req: NextRequest) {
     const profile = user.profile;
     const dietary = user.dietary;
 
+    // Fetch gym details if selected
+    let gymInfo = '';
+    if (profile.selectedGymId) {
+      const gym = await prisma.gym.findUnique({
+        where: { id: profile.selectedGymId }
+      });
+      if (gym && gym.isActive) {
+        gymInfo = `\nThe user trains at a gym named "${gym.name}" (Address: ${gym.address}) with the following equipment available: ${gym.amenities.join(', ') || 'Standard gym equipment'}. Prioritize workout routines using this equipment.`;
+      }
+    }
+
+    // Fetch food provider details if selected
+    let cafeInfo = '';
+    if (profile.selectedFoodProviderId) {
+      const fp = await prisma.foodProvider.findUnique({
+        where: { id: profile.selectedFoodProviderId }
+      });
+      if (fp && fp.isActive && fp.menuHighlights) {
+        const highlights = fp.menuHighlights as Array<{
+          name: string;
+          price?: string;
+          kcal?: number;
+          protein?: number;
+          carbs?: number;
+          fat?: number;
+        }>;
+        if (highlights && highlights.length > 0) {
+          const itemsDesc = highlights
+            .map(
+              (item) =>
+                `${item.name} (${item.kcal ? item.kcal : '?'} kcal, P: ${item.protein ?? '?'}g, C: ${item.carbs ?? '?'}g, F: ${item.fat ?? '?'}g)`
+            )
+            .join(', ');
+          cafeInfo = `\nThe user eats at a cafe named "${fp.name}" (Address: ${fp.address}) which offers the following menu highlights: ${itemsDesc}. Focus meal planning recommendations on these items where possible.`;
+        }
+      }
+    }
+
     const customPrompt = await prisma.systemPromptTemplate.findFirst({
       where: {
         category: planType === 'meal' ? 'MEAL_PLANNING' : 'TRAINING_DESIGN',
@@ -368,7 +406,7 @@ CLIENT BIOMETRICS: Age: ${profile.age ?? 25}, Sex: ${profile.sex ?? 'MALE'}, Wei
 Daily targets: ${targetKcal} kcal | Protein: ${targetProtein}g | Carbs: ${targetCarbs}g | Fat: ${targetFat}g. Meals per day: ${mealCount}.
 Dietary restrictions: ${dietary?.restrictions?.join(', ') || 'None'}. Allergies: ${dietary?.allergies?.join(', ') || 'None'}.
 Preferred cuisines: ${dietary?.cuisines?.join(', ') || 'Include traditional Ethiopian gourmet: Shiro Wat, Beef Tibs, Teff Injera, Doro Wat, Kitfo, Chechebsa'}.
-Available DB recipes: ${JSON.stringify(dbRecipes.slice(0, 20))}.
+Available DB recipes: ${JSON.stringify(dbRecipes.slice(0, 20))}.${cafeInfo}
 RULES: Daily variety (no repeated meals on consecutive days), carb cycling (High Carb Mon/Wed/Fri, Low Carb Tue/Thu/Sat, Moderate Sun), detailed macros for every food item.
 Return ONLY valid JSON (no markdown, no backticks):
 {"totalKcal":${targetKcal},"proteinG":${targetProtein},"carbsG":${targetCarbs},"fatG":${targetFat},"shoppingList":["<ingredient with amount>"],"notes":"<nutritionist summary>","days":[{"dayNumber":1,"totalKcal":2000,"meals":[{"mealNumber":1,"mealName":"Breakfast","scheduledAt":"08:00","totalKcal":500,"proteinG":35,"carbsG":60,"fatG":12,"foods":[{"foodId":"slug","foodName":"Specific Name","amountG":150,"calories":300,"proteinG":20,"carbsG":40,"fatG":8}]}]}]}`;
@@ -381,6 +419,9 @@ Return ONLY valid JSON (no markdown, no backticks):
           .replace(/{carbs}/g, String(targetCarbs))
           .replace(/{fat}/g, String(targetFat))
           .replace(/{mealCount}/g, String(mealCount));
+        if (cafeInfo) {
+          systemPromptOverride += `\n${cafeInfo}`;
+        }
       }
 
       const aiResponse = await generateJSONWithFallback<AiMealPlanResponse>(
@@ -478,7 +519,7 @@ Return ONLY valid JSON (no markdown, no backticks):
     const totalDays = durationWeeks * 7;
     const prompt = `You are an elite strength coach. Generate a personalized progressive overload training program for "${user.name || 'Client'}".
 Duration: ${durationWeeks} week(s) (${totalDays} days total).
-CLIENT: Experience: ${profile.experience ?? 'INTERMEDIATE'}, Goal: ${profile.goal ?? 'HEALTHY'}, Location: ${profile.workoutLocation ?? 'GYM'}, Equipment: ${profile.equipment?.join(', ') || 'Standard gym'}, Injuries: ${profile.injuries ?? 'None'}.
+CLIENT: Experience: ${profile.experience ?? 'INTERMEDIATE'}, Goal: ${profile.goal ?? 'HEALTHY'}, Location: ${profile.workoutLocation ?? 'GYM'}, Equipment: ${profile.equipment?.join(', ') || 'Standard gym'}, Injuries: ${profile.injuries ?? 'None'}.${gymInfo}
 DB exercises: ${JSON.stringify(dbExercises.slice(0, 25))}.
 RULES: Progressive overload each week, at least 2 rest days/week, return ONLY valid JSON:
 {"programName":"<name>","generalNotes":"<philosophy>","sessions":[{"weekNumber":1,"dayOfWeek":1,"sessionType":"PUSH","durationMin":60,"intensityLevel":"MODERATE","estimatedKcalBurn":350,"warmupNotes":"5-10 min","cooldownNotes":"5 min","exercises":[{"exerciseName":"<name>","primaryMuscles":["<muscle>"],"secondaryMuscles":["<muscle>"],"sets":4,"repsTarget":"8-12","restSeconds":90,"tempo":"3-0-1-0","notes":"<form cue>"}]}]}`;
@@ -493,6 +534,9 @@ RULES: Progressive overload each week, at least 2 rest days/week, return ONLY va
         .replace(/{workoutLocation}/g, profile.workoutLocation ?? 'GYM')
         .replace(/{repsTarget}/g, '8-12')
         .replace(/{injuries}/g, profile.injuries ?? 'None');
+      if (gymInfo) {
+        systemPromptOverride += `\n${gymInfo}`;
+      }
     }
 
     const aiResponse = await generateJSONWithFallback<AiTrainingResponse>(

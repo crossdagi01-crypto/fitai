@@ -31,6 +31,7 @@ export interface ExerciseFormAnalysis {
 
 export interface ProgressionRecommendation {
   exerciseId: string;
+  exerciseName?: string;
   currentWeight: number;
   recommendedWeight: number;
   recommendedReps: string;
@@ -314,19 +315,25 @@ function analyzePerformance(metrics: TrainingAdaptationInput['performanceMetrics
   if (rpe < 6 && completionRate > 90) {
     shouldAdjust = true;
     adjustmentFactor = 1.1;
-    adjustments.push('Increase weight by 5-10%');
+    adjustments.push('Increase weight by 5-10% to continue progressive overload');
   }
   if (rpe > 9 && completionRate < 80) {
     shouldAdjust = true;
     adjustmentFactor = 0.9;
-    adjustments.push('Decrease weight by 5-10%');
+    adjustments.push('Decrease weight by 5-10% to prevent overtraining');
   }
   if (formQuality < 70) {
     shouldAdjust = true;
-    adjustments.push('Reduce volume by 1-2 sets', 'Focus on form over weight');
+    adjustments.push('Reduce volume by 1-2 sets', 'Focus on form execution quality over load');
   }
   if (recoveryScore < 5) {
-    adjustments.push('Consider deload week', 'Increase sleep and nutrition');
+    adjustments.push('Consider a deload week', 'Prioritize recovery, sleep, and nutrition');
+  }
+
+  if (adjustments.length === 0) {
+    adjustments.push(
+      'Volume and intensity splits are on track. Maintain progressive overload pace!'
+    );
   }
 
   return {
@@ -351,13 +358,23 @@ async function getProgressionRecommendations(
   const recommendations: ProgressionRecommendation[] = [];
 
   for (const exercise of session.exercises) {
-    // Look up previous log by exercise name (exerciseId is optional)
+    // Look up the most recent log of this exercise for the user, across all sessions
     const previousLog = await prisma.exerciseLog.findFirst({
-      where: { sessionId, exerciseName: exercise.exerciseName },
+      where: { userId: session.userId, exerciseName: exercise.exerciseName },
       orderBy: { loggedAt: 'desc' }
     });
 
-    if (!previousLog) continue;
+    if (!previousLog) {
+      recommendations.push({
+        exerciseId: exercise.id,
+        exerciseName: exercise.exerciseName,
+        currentWeight: 0,
+        recommendedWeight: 0,
+        recommendedReps: exercise.repsTarget || '8-12',
+        reason: 'Establish baseline weight for this exercise'
+      });
+      continue;
+    }
 
     const currentWeight = previousLog.weightKg ?? 0;
     let recommendedWeight = currentWeight;
@@ -376,6 +393,7 @@ async function getProgressionRecommendations(
 
     recommendations.push({
       exerciseId: exercise.id,
+      exerciseName: exercise.exerciseName,
       currentWeight,
       recommendedWeight: Math.round(recommendedWeight * 2) / 2,
       recommendedReps: '8-12',

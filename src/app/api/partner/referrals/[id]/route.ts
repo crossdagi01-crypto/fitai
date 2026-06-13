@@ -9,7 +9,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (session.user.role !== 'PARTNER') {
+
+  let isPartner = session.user.role === 'PARTNER' || session.user.role === 'ADMIN';
+  if (!isPartner) {
+    const partner = await prisma.partner.findUnique({
+      where: { userId: session.user.id }
+    });
+    if (partner) {
+      isPartner = true;
+    }
+  }
+
+  if (!isPartner) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
@@ -32,7 +43,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  if (session.user.role !== 'PARTNER') {
+
+  let isPartner = session.user.role === 'PARTNER' || session.user.role === 'ADMIN';
+  if (!isPartner) {
+    const partner = await prisma.partner.findUnique({
+      where: { userId: session.user.id }
+    });
+    if (partner) {
+      isPartner = true;
+    }
+  }
+
+  if (!isPartner) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

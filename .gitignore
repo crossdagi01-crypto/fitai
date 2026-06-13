@@ -28,8 +28,10 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
+.env
+.env.local
+.env.*.local
 .env*
-.env*.local
 
 # vercel
 .vercel
@@ -53,4 +55,12 @@ next-env.d.ts
 # Scratch & Dev
 /scratch/
 /temp-repos/
+*.log
+dev.log
+server.log
+console_logs_direct.txt
+failed_inspect.png
+db-check.js
+*.bak
+
 

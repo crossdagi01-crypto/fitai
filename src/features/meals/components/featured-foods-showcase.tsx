@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Icons } from '@/components/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles,
@@ -233,8 +235,49 @@ const FEATURED_RECIPES: Recipe[] = [
 
 export function FeaturedFoodsShowcase({ recipes }: { recipes?: Recipe[] }) {
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [search, setSearch] = useState('');
+  const [cuisineFilter, setCuisineFilter] = useState('All');
+  const [dietaryFilter, setDietaryFilter] = useState('All');
+  const [visibleCount, setVisibleCount] = useState(16);
 
   const displayRecipes = recipes && recipes.length > 0 ? recipes : FEATURED_RECIPES;
+
+  // Format helper for enums
+  const formatEnum = (str: string) => {
+    return str
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .split(' ')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+  };
+
+  // Get unique options dynamically
+  const cuisines = ['All', ...Array.from(new Set(displayRecipes.flatMap((r) => r.cuisine ?? [])))];
+  const dietaryTags = [
+    'All',
+    ...Array.from(new Set(displayRecipes.flatMap((r) => r.dietaryTags ?? [])))
+  ];
+
+  // Filter recipes
+  const filteredRecipes = displayRecipes.filter((recipe) => {
+    const matchesSearch =
+      recipe.name.toLowerCase().includes(search.toLowerCase()) ||
+      (recipe.description ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      recipe.ingredients.some((ing) => ing.name.toLowerCase().includes(search.toLowerCase()));
+
+    const matchesCuisine =
+      cuisineFilter === 'All' ||
+      recipe.cuisine.some((c) => c.toLowerCase() === cuisineFilter.toLowerCase());
+
+    const matchesDietary =
+      dietaryFilter === 'All' ||
+      recipe.dietaryTags.some((t) => t.toLowerCase() === dietaryFilter.toLowerCase());
+
+    return matchesSearch && matchesCuisine && matchesDietary;
+  });
+
+  const paginatedRecipes = filteredRecipes.slice(0, visibleCount);
 
   return (
     <div className='space-y-6'>
@@ -251,79 +294,171 @@ export function FeaturedFoodsShowcase({ recipes }: { recipes?: Recipe[] }) {
         </div>
       </div>
 
-      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-        {displayRecipes.map((recipe, index) => (
-          <motion.div
-            key={recipe.name}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}
-            whileHover={{ y: -4 }}
-            className='rounded-2xl border border-border/40 bg-card/60 backdrop-blur-sm p-4 flex flex-col justify-between h-full transition-all hover:border-primary/30 group'
-          >
-            <div className='space-y-2'>
-              <div className='flex items-center justify-between'>
-                <span className='text-[10px] font-bold uppercase tracking-wider text-primary'>
-                  {recipe.cuisine.join(' · ')}
-                </span>
-                <span className='text-[10px] font-bold text-muted-foreground capitalize flex items-center gap-1'>
-                  <Timer size={10} />
-                  {recipe.prepTimeMin + recipe.cookTimeMin}m
-                </span>
-              </div>
+      {/* Search and Filters */}
+      <div className='flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center bg-card p-4 rounded-2xl border border-border/60'>
+        <div className='relative flex-1 max-w-md'>
+          <Icons.search className='absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground' />
+          <Input
+            placeholder='Search recipes or ingredients...'
+            className='pl-10 h-10 rounded-xl'
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setVisibleCount(16);
+            }}
+          />
+        </div>
 
-              <h3 className='font-bold text-sm text-foreground leading-tight group-hover:text-primary transition-colors'>
-                {recipe.name}
-              </h3>
-              <p className='text-[11px] text-muted-foreground/90 leading-relaxed line-clamp-2'>
-                {recipe.description}
-              </p>
-
-              <div className='flex flex-wrap gap-1 pt-1'>
-                {recipe.dietaryTags.slice(0, 2).map((tag) => (
-                  <Badge
-                    key={tag}
-                    variant='secondary'
-                    className='text-[9px] font-semibold px-2 py-0.5'
-                  >
-                    {tag}
-                  </Badge>
+        <div className='flex flex-col sm:flex-row gap-3 items-stretch sm:items-center'>
+          <div className='flex flex-col gap-1.5'>
+            <select
+              value={cuisineFilter}
+              onChange={(e) => {
+                setCuisineFilter(e.target.value);
+                setVisibleCount(16);
+              }}
+              className='bg-muted/40 border border-border/60 rounded-xl h-10 px-3 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary text-foreground'
+            >
+              <option value='All'>All Cuisines</option>
+              {cuisines
+                .filter((c) => c !== 'All')
+                .map((c) => (
+                  <option key={c} value={c}>
+                    {formatEnum(c)}
+                  </option>
                 ))}
-              </div>
-            </div>
+            </select>
+          </div>
 
-            <div className='space-y-3 pt-4 border-t border-border/10 mt-4'>
-              <div className='grid grid-cols-4 gap-1 text-center'>
-                {[
-                  { val: recipe.calories, unit: 'kcal', color: 'text-orange-500', name: 'kcal' },
-                  { val: recipe.proteinG, unit: 'g', color: 'text-blue-500', name: 'protein' },
-                  { val: recipe.carbsG, unit: 'g', color: 'text-amber-500', name: 'carbs' },
-                  { val: recipe.fatG, unit: 'g', color: 'text-rose-500', name: 'fat' }
-                ].map((item, i) => (
-                  <div key={i} className='rounded-lg bg-muted/30 py-1'>
-                    <p className={`text-[10px] font-extrabold tabular-nums ${item.color}`}>
-                      {item.val}
-                      {item.unit}
-                    </p>
-                    <p className='text-[8px] text-muted-foreground uppercase font-black tracking-tight'>
-                      {item.name}
-                    </p>
-                  </div>
+          <div className='flex flex-col gap-1.5'>
+            <select
+              value={dietaryFilter}
+              onChange={(e) => {
+                setDietaryFilter(e.target.value);
+                setVisibleCount(16);
+              }}
+              className='bg-muted/40 border border-border/60 rounded-xl h-10 px-3 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary text-foreground'
+            >
+              <option value='All'>All Dietary Tags</option>
+              {dietaryTags
+                .filter((t) => t !== 'All')
+                .map((t) => (
+                  <option key={t} value={t}>
+                    {formatEnum(t)}
+                  </option>
                 ))}
-              </div>
+            </select>
+          </div>
+        </div>
+      </div>
 
-              <Button
-                size='sm'
-                onClick={() => setSelectedRecipe(recipe)}
-                className='w-full h-8 text-[10px] font-bold rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground gap-1 transition-all'
+      {filteredRecipes.length > 0 ? (
+        <>
+          <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+            {paginatedRecipes.map((recipe, index) => (
+              <motion.div
+                key={recipe.name}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(6, index) * 0.04 }}
+                whileHover={{ y: -4 }}
+                className='rounded-2xl border border-border/40 bg-card/60 backdrop-blur-sm p-4 flex flex-col justify-between h-full transition-all hover:border-primary/30 group'
               >
-                <BookOpen size={10} />
-                View Full Recipe
+                <div className='space-y-2'>
+                  <div className='flex items-center justify-between'>
+                    <span className='text-[10px] font-bold uppercase tracking-wider text-primary'>
+                      {recipe.cuisine.map((c) => formatEnum(c)).join(' · ')}
+                    </span>
+                    <span className='text-[10px] font-bold text-muted-foreground capitalize flex items-center gap-1'>
+                      <Timer size={10} />
+                      {recipe.prepTimeMin + recipe.cookTimeMin}m
+                    </span>
+                  </div>
+
+                  <h3 className='font-bold text-sm text-foreground leading-tight group-hover:text-primary transition-colors'>
+                    {recipe.name}
+                  </h3>
+                  <p className='text-[11px] text-muted-foreground/90 leading-relaxed line-clamp-2'>
+                    {recipe.description}
+                  </p>
+
+                  <div className='flex flex-wrap gap-1 pt-1'>
+                    {recipe.dietaryTags.slice(0, 2).map((tag) => (
+                      <Badge
+                        key={tag}
+                        variant='secondary'
+                        className='text-[9px] font-semibold px-2 py-0.5'
+                      >
+                        {formatEnum(tag)}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className='space-y-3 pt-4 border-t border-border/10 mt-4'>
+                  <div className='grid grid-cols-4 gap-1 text-center'>
+                    {[
+                      {
+                        val: recipe.calories,
+                        unit: 'kcal',
+                        color: 'text-orange-500',
+                        name: 'kcal'
+                      },
+                      { val: recipe.proteinG, unit: 'g', color: 'text-blue-500', name: 'protein' },
+                      { val: recipe.carbsG, unit: 'g', color: 'text-amber-500', name: 'carbs' },
+                      { val: recipe.fatG, unit: 'g', color: 'text-rose-500', name: 'fat' }
+                    ].map((item, i) => (
+                      <div key={i} className='rounded-lg bg-muted/30 py-1'>
+                        <p className={`text-[10px] font-extrabold tabular-nums ${item.color}`}>
+                          {item.val}
+                          {item.unit}
+                        </p>
+                        <p className='text-[8px] text-muted-foreground uppercase font-black tracking-tight'>
+                          {item.name}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <Button
+                    size='sm'
+                    onClick={() => setSelectedRecipe(recipe)}
+                    className='w-full h-8 text-[10px] font-bold rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground gap-1 transition-all'
+                  >
+                    <BookOpen size={10} />
+                    View Full Recipe
+                  </Button>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          {filteredRecipes.length > visibleCount && (
+            <div className='flex justify-center pt-8 pb-4'>
+              <Button
+                onClick={() => setVisibleCount((prev) => prev + 16)}
+                className='px-8 py-2.5 font-bold rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/20 hover:border-primary/40 transition-all duration-300 shadow-md shadow-primary/5 hover:shadow-lg hover:shadow-primary/10 flex items-center gap-2'
+              >
+                <Sparkles className='h-4 w-4' />
+                Load More Recipes ({filteredRecipes.length - visibleCount} remaining)
               </Button>
             </div>
-          </motion.div>
-        ))}
-      </div>
+          )}
+        </>
+      ) : (
+        <Card className='border-dashed'>
+          <CardContent className='flex flex-col items-center py-16 text-center gap-4'>
+            <UtensilsCrossed className='h-10 w-10 text-muted-foreground mx-auto' />
+            <div>
+              <h3 className='text-lg font-bold'>No Recipes Found</h3>
+              <p className='text-muted-foreground text-sm mt-1 max-w-sm'>
+                We couldn&apos;t find any recipes matching &ldquo;{search}&rdquo; with the selected
+                filters.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <AnimatePresence>
         {selectedRecipe && (

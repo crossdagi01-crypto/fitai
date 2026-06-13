@@ -3,9 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import { MealPlanClient } from '@/features/meals/components/meal-plan-client';
-import { AdvancedMealFeatures } from '@/features/meals/components/advanced-meal-features';
-import { FeaturedFoodsShowcase } from '@/features/meals/components/featured-foods-showcase';
 import type { Metadata } from 'next';
+import { calculateMacros } from '@/lib/utils/tdee';
 
 export const metadata: Metadata = {
   title: 'Meal Plan — FitLife AI',
@@ -32,9 +31,6 @@ export default async function MealsPage() {
     }),
     prisma.userProfile.findUnique({ where: { userId: session.user.id } })
   ]);
-
-  const targetKcal = profile?.tdee ?? 2000;
-  const targetProtein = Math.round((profile?.weightKg ?? 70) * 1.8);
 
   // Serialize plans for the client component
   const serializedPlans = allPlans.map((plan) => {
@@ -70,12 +66,32 @@ export default async function MealsPage() {
       weekPlan,
       notes: plan.notes,
       totalKcal: plan.totalKcal,
-      proteinG: plan.proteinG
+      proteinG: plan.proteinG,
+      carbsG: plan.carbsG,
+      fatG: plan.fatG
     };
   });
 
   const hasPlan = serializedPlans.length > 0;
   const activePlan = serializedPlans[0] || null;
+
+  const calculated = calculateMacros(
+    profile?.weightKg ?? 70,
+    profile?.bodyFatPct ?? null,
+    profile?.goal ?? 'HEALTHY',
+    profile?.tdee ?? 2000
+  );
+
+  const targetKcal = activePlan
+    ? (activePlan.totalKcal ?? calculated.calories)
+    : calculated.calories;
+  const targetProtein = activePlan
+    ? Math.round(activePlan.proteinG ?? calculated.protein)
+    : calculated.protein;
+  const targetCarbs = activePlan
+    ? Math.round(activePlan.carbsG ?? calculated.carbs)
+    : calculated.carbs;
+  const targetFat = activePlan ? Math.round(activePlan.fatG ?? calculated.fat) : calculated.fat;
 
   // Query live popular recipes from the Supabase database
   let dbRecipes = await prisma.recipe.findMany({
@@ -263,11 +279,11 @@ export default async function MealsPage() {
           allPlans={serializedPlans}
           targetKcal={targetKcal}
           targetProtein={targetProtein}
+          targetCarbs={targetCarbs}
+          targetFat={targetFat}
           hasplan={hasPlan}
           generating={false}
         />
-        {hasPlan && <AdvancedMealFeatures mealPlanId={activePlan?.id} />}
-        {hasPlan && <FeaturedFoodsShowcase recipes={serializedRecipes} />}
       </div>
     </PageContainer>
   );

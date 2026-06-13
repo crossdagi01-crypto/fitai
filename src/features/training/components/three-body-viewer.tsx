@@ -10,12 +10,90 @@ interface ThreeBodyViewerProps {
   secondaryMuscles?: string[];
 }
 
+// Helper to classify vertices into muscle groups based on OBJ model coordinates
+function getVertexMuscles(x: number, y: number, z: number): string[] {
+  const muscles: string[] = [];
+  const absX = Math.abs(x);
+
+  // Upper vs Lower body split
+  if (y > 33) {
+    // Torso vs Arms split
+    if (absX < 5.0) {
+      // Torso
+      if (y >= 46 && y <= 58) {
+        if (z > 1.5) {
+          muscles.push('Chest');
+        } else if (z < -1.2) {
+          muscles.push('Upper Back', 'Lats');
+          if (y > 54) muscles.push('Traps');
+        }
+      } else if (y < 46) {
+        if (z > 1.5) {
+          muscles.push('Abs');
+        } else if (z < -1.2) {
+          muscles.push('Lower Back');
+        } else {
+          muscles.push('Obliques');
+        }
+      } else if (y > 58) {
+        if (z < -0.5) {
+          muscles.push('Traps');
+        }
+      }
+    } else {
+      // Shoulders / Arms
+      if (y >= 50 && y <= 62) {
+        if (z > 1.0) {
+          muscles.push('Front Delt');
+        } else if (z < -1.0) {
+          muscles.push('Rear Delt');
+        } else {
+          muscles.push('Mid Delt');
+        }
+      } else if (y >= 35 && y < 50) {
+        if (z > 0.5) {
+          muscles.push('Biceps');
+        } else {
+          muscles.push('Triceps');
+        }
+      } else if (y >= 20 && y < 35) {
+        muscles.push('Forearms');
+      }
+    }
+  } else {
+    // Lower body (Legs / Glutes)
+    if (absX < 6.0) {
+      if (y >= 27 && y <= 33) {
+        if (z < -1.0) {
+          muscles.push('Glutes');
+        } else if (z > 1.0) {
+          muscles.push('Abs');
+        }
+      } else if (y >= 12 && y < 27) {
+        if (z > 0.3) {
+          muscles.push('Quads');
+        } else {
+          muscles.push('Hamstrings');
+        }
+      } else if (y < 12) {
+        if (z < -0.3) {
+          muscles.push('Calves');
+        }
+      }
+    }
+  }
+
+  return muscles;
+}
+
 export default function ThreeBodyViewer({
   primaryMuscles = [],
   secondaryMuscles = []
 }: ThreeBodyViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const geometryRef = useRef<THREE.BufferGeometry | null>(null);
+  const fitDistanceRef = useRef(95);
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(0);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -29,14 +107,62 @@ export default function ThreeBodyViewer({
     isDragging: false,
     previousMousePosition: { x: 0, y: 0 },
     autoRotate: true,
-    zoomTarget: 80,
-    zoomCurrent: 80
+    zoomTarget: 95,
+    zoomCurrent: 95
   });
+
+  const updateColors = () => {
+    const geometry = geometryRef.current;
+    if (!geometry) return;
+
+    const positions = geometry.attributes.position.array;
+    const colors: number[] = [];
+
+    const colorPrimary = new THREE.Color(0x00f0ff); // Neon Cyan
+    const colorSecondary = new THREE.Color(0xd946ef); // Neon Purple
+    const colorInactive = new THREE.Color(0x1b1f38); // Dark slate blue
+
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i];
+      const y = positions[i + 1];
+      const z = positions[i + 2];
+
+      const vertexMuscles = getVertexMuscles(x, y, z);
+
+      const isPrimary = vertexMuscles.some((vm) =>
+        primaryMuscles.some((pm) => pm.toLowerCase().trim() === vm.toLowerCase().trim())
+      );
+      const isSecondary = vertexMuscles.some((vm) =>
+        secondaryMuscles.some((sm) => sm.toLowerCase().trim() === vm.toLowerCase().trim())
+      );
+
+      let color = colorInactive;
+      if (isPrimary) {
+        color = colorPrimary;
+      } else if (isSecondary) {
+        color = colorSecondary;
+      }
+
+      colors.push(color.r, color.g, color.b);
+    }
+
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.attributes.color.needsUpdate = true;
+  };
 
   // Synchronize stateRef with state
   useEffect(() => {
     stateRef.current.autoRotate = autoRotate;
   }, [autoRotate]);
+
+  const primKey = primaryMuscles.join(',');
+  const secKey = secondaryMuscles.join(',');
+
+  useEffect(() => {
+    if (geometryRef.current) {
+      updateColors();
+    }
+  }, [primKey, secKey]);
 
   useEffect(() => {
     if (!canvasRef.current || !containerRef.current) return;
@@ -55,11 +181,10 @@ export default function ThreeBodyViewer({
       0.1,
       500
     );
-    // Position camera slightly offset to center the body nicely
-    camera.position.set(0, 20, 80);
+    camera.position.set(0, 0, 95);
     stateRef.current.camera = camera;
 
-    // Create Renderer with transparency (alpha: true) for the premium overlay feel
+    // Create Renderer
     const renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
@@ -69,10 +194,8 @@ export default function ThreeBodyViewer({
     renderer.setSize(container.clientWidth, container.clientHeight);
     stateRef.current.renderer = renderer;
 
-    // Grid / HUD helper elements
     const gridHelper = new THREE.GridHelper(100, 20, 0x4f8ef7, 0x1a1a2e);
     gridHelper.position.y = -35;
-    // Fade the grid to be extremely subtle
     if (Array.isArray(gridHelper.material)) {
       gridHelper.material.forEach((mat) => {
         mat.transparent = true;
@@ -95,64 +218,41 @@ export default function ThreeBodyViewer({
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
 
-            // Create wireframe geometry from the mesh
             const wireframeGeometry = new THREE.WireframeGeometry(mesh.geometry);
 
-            // Assign gradient colors to vertices
-            const positions = wireframeGeometry.attributes.position.array;
-            const colors: number[] = [];
-
-            // Premium futuristic color palette matching dark luxury theme
-            const color1 = new THREE.Color(0x00ffff); // Neon Cyan (Top)
-            const color2 = new THREE.Color(0x7b5ea7); // Royal Purple (Middle)
-            const color3 = new THREE.Color(0xff1493); // Pink / Magenta (Bottom)
-
-            // Calculate bounding box to normalize gradient correctly
+            // Calculate model size to fit in camera view dynamically
             wireframeGeometry.computeBoundingBox();
             const bbox = wireframeGeometry.boundingBox || new THREE.Box3();
-            const minY = bbox.min.y;
-            const maxY = bbox.max.y;
-            const heightRange = maxY - minY || 1;
+            const size = new THREE.Vector3();
+            bbox.getSize(size);
 
-            for (let i = 0; i < positions.length; i += 3) {
-              const y = positions[i + 1];
+            const fovRad = (camera.fov * Math.PI) / 180;
+            const fitHeightDistance = (size.y * 1.15) / (2 * Math.tan(fovRad / 2));
+            const fitWidthDistance = (size.x * 1.15) / (2 * Math.tan(fovRad / 2) * camera.aspect);
+            const fitDistance = Math.max(fitHeightDistance, fitWidthDistance);
 
-              // Normalize height position to [0, 1]
-              const t = (y - minY) / heightRange;
+            fitDistanceRef.current = fitDistance;
+            stateRef.current.zoomTarget = fitDistance;
+            stateRef.current.zoomCurrent = fitDistance;
+            camera.position.z = fitDistance;
 
-              const color = new THREE.Color();
-              if (t > 0.5) {
-                // Upper body: Lerp from Purple (middle) to Cyan (top)
-                const factor = (t - 0.5) * 2;
-                color.lerpColors(color2, color1, factor);
-              } else {
-                // Lower body: Lerp from Pink (bottom) to Purple (middle)
-                const factor = t * 2;
-                color.lerpColors(color3, color2, factor);
-              }
-
-              colors.push(color.r, color.g, color.b);
-              colors.push(color.r, color.g, color.b);
-              colors.push(color.r, color.g, color.b);
-            }
-
-            wireframeGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-
-            // Custom emissive material that respects vertex colors
             const wireframeMaterial = new THREE.LineBasicMaterial({
               vertexColors: true,
               transparent: true,
               opacity: 0.85,
-              blending: THREE.AdditiveBlending // Makes colors pop and glow against dark background
+              blending: THREE.AdditiveBlending
             });
 
             const wireframe = new THREE.LineSegments(wireframeGeometry, wireframeMaterial);
 
-            // Center the model in the view
-            wireframe.scale.set(1.1, 1.1, 1.1);
-            wireframe.position.set(0, -10, 0);
+            // Shift model position down by 36 units to center it perfectly at (0,0,0)
+            wireframe.scale.set(1.0, 1.0, 1.0);
+            wireframe.position.set(0, -36, 0);
 
             stateRef.current.model = wireframe;
+            geometryRef.current = wireframeGeometry;
+
+            updateColors();
             scene.add(wireframe);
             setLoading(false);
           }
@@ -169,7 +269,7 @@ export default function ThreeBodyViewer({
       }
     );
 
-    // Dynamic zoom interpolation & rotation animation loop
+    // Animation Loop
     let lastTime = 0;
     const animate = (time: number) => {
       animationFrameId = requestAnimationFrame(animate);
@@ -177,17 +277,15 @@ export default function ThreeBodyViewer({
       const delta = (time - lastTime) / 1000;
       lastTime = time;
 
-      // Handle smooth camera zoom matching zoomTarget
       const state = stateRef.current;
       if (state.camera) {
         state.zoomCurrent += (state.zoomTarget - state.zoomCurrent) * 0.1;
         state.camera.position.z = state.zoomCurrent;
       }
 
-      // Handle automatic idle rotation
       if (state.model) {
         if (state.autoRotate && !state.isDragging) {
-          state.model.rotation.y += 0.4 * delta; // Elegant slow spin
+          state.model.rotation.y += 0.4 * delta;
         }
       }
 
@@ -196,7 +294,7 @@ export default function ThreeBodyViewer({
 
     animate(0);
 
-    // Mouse and touch interaction for drag-to-rotate
+    // Interaction Handlers
     const handleMouseDown = (e: MouseEvent) => {
       stateRef.current.isDragging = true;
       stateRef.current.previousMousePosition = { x: e.clientX, y: e.clientY };
@@ -210,7 +308,6 @@ export default function ThreeBodyViewer({
         y: e.clientY - stateRef.current.previousMousePosition.y
       };
 
-      // Rotate model on x and y axes
       stateRef.current.model.rotation.y += deltaMove.x * 0.007;
       stateRef.current.model.rotation.x += deltaMove.y * 0.007;
 
@@ -221,7 +318,6 @@ export default function ThreeBodyViewer({
       stateRef.current.isDragging = false;
     };
 
-    // Touch event handlers for mobile devices
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 1) {
         stateRef.current.isDragging = true;
@@ -253,7 +349,6 @@ export default function ThreeBodyViewer({
       stateRef.current.isDragging = false;
     };
 
-    // Attach event listeners
     canvas.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
@@ -261,7 +356,6 @@ export default function ThreeBodyViewer({
     window.addEventListener('touchmove', handleTouchMove, { passive: true });
     window.addEventListener('touchend', handleTouchEnd);
 
-    // Resize Observer for perfect responsiveness
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
@@ -274,7 +368,6 @@ export default function ThreeBodyViewer({
     });
     resizeObserver.observe(container);
 
-    // Cleanup resources to prevent WebGL and memory leaks
     return () => {
       cancelAnimationFrame(animationFrameId);
       resizeObserver.disconnect();
@@ -291,17 +384,16 @@ export default function ThreeBodyViewer({
     };
   }, []);
 
-  // UI Control functions
   const zoomIn = () => {
-    stateRef.current.zoomTarget = Math.max(40, stateRef.current.zoomTarget - 12);
+    stateRef.current.zoomTarget = Math.max(30, stateRef.current.zoomTarget - 12);
   };
 
   const zoomOut = () => {
-    stateRef.current.zoomTarget = Math.min(130, stateRef.current.zoomTarget + 12);
+    stateRef.current.zoomTarget = Math.min(160, stateRef.current.zoomTarget + 12);
   };
 
   const resetView = () => {
-    stateRef.current.zoomTarget = 80;
+    stateRef.current.zoomTarget = fitDistanceRef.current;
     if (stateRef.current.model) {
       stateRef.current.model.rotation.set(0, 0, 0);
     }
@@ -312,14 +404,13 @@ export default function ThreeBodyViewer({
       ref={containerRef}
       className='relative w-full h-[360px] md:h-[420px] rounded-xl overflow-hidden border border-white/5 bg-gradient-to-br from-black/40 via-[#0B0D17]/60 to-black/40 backdrop-blur-md flex items-center justify-center cursor-grab active:cursor-grabbing group select-none'
     >
-      {/* High-tech overlay borders & scanning lines */}
       <div className='absolute inset-0 pointer-events-none border border-cyan-500/10 rounded-xl' />
       <div className='absolute top-2 left-2 pointer-events-none flex flex-col gap-1 text-[9px] font-mono tracking-wider text-cyan-400/40 uppercase'>
         <div className='flex items-center gap-1.5'>
           <span className='w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse' />
           <span>Biometric Scanner v4.2</span>
         </div>
-        <div>Scale: 1.100</div>
+        <div>Scale: 1.000</div>
         <div>WebGL Context Active</div>
       </div>
 
@@ -332,11 +423,9 @@ export default function ThreeBodyViewer({
         )}
       </div>
 
-      {/* Loading state */}
       {loading && (
         <div className='absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/60 backdrop-blur-sm pointer-events-none'>
           <div className='relative w-16 h-16 flex items-center justify-center'>
-            {/* Outer spinning neon glow ring */}
             <div className='absolute inset-0 rounded-full border-t-2 border-b-2 border-cyan-400 animate-spin' />
             <div className='absolute inset-2 rounded-full border-r-2 border-l-2 border-purple-500 animate-spin-reverse' />
             <span className='text-[10px] font-mono text-cyan-400 font-bold'>{progress}%</span>
@@ -347,10 +436,8 @@ export default function ThreeBodyViewer({
         </div>
       )}
 
-      {/* Interactive WebGL Canvas */}
       <canvas ref={canvasRef} className='w-full h-full block' />
 
-      {/* HUD Controller buttons at the bottom */}
       <div className='absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/50 border border-white/5 backdrop-blur-md opacity-40 group-hover:opacity-100 transition-opacity duration-300'>
         <button
           onClick={zoomIn}
@@ -387,7 +474,6 @@ export default function ThreeBodyViewer({
         </button>
       </div>
 
-      {/* Scanline premium aesthetic effect overlay */}
       <div className='absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_4px,3px_100%] opacity-40' />
     </div>
   );

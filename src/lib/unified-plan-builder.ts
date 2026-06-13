@@ -4,6 +4,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
+import { calculateMacros } from '@/lib/utils/tdee';
 import { generateMealPlan } from '@/lib/ai/meal-plan-generator';
 import { generateTrainingProgram } from '@/lib/ai/training-program-generator';
 import { validateMealPlanSafety } from '@/lib/ai/safety-validator';
@@ -240,6 +241,13 @@ async function generateAndSaveMealPlan(
     ? `Training days: ${trainingDays.join(', ')}. High carb days: ${carbCyclingPlan.highCarbDays.join(', ')}. Low carb days: ${carbCyclingPlan.lowCarbDays.join(', ')}.`
     : `Training days: ${trainingDays.join(', ')}.`;
 
+  const calculated = calculateMacros(
+    profile.weightKg ?? 70,
+    profile.bodyFatPct ?? null,
+    profile.goal ?? 'HEALTHY',
+    profile.tdee ?? 2000
+  );
+
   const generated = await generateMealPlan(userId, {
     userName: user.name ?? 'User',
     age: profile.age ?? 25,
@@ -247,10 +255,10 @@ async function generateAndSaveMealPlan(
     weightKg: profile.weightKg ?? 70,
     heightCm: profile.heightCm ?? 170,
     goal: profile.goal ?? 'HEALTHY',
-    targetKcal: profile.tdee ?? 2000,
-    targetProtein: Math.round((profile.weightKg ?? 70) * 1.8),
-    targetCarbs: Math.round(((profile.tdee ?? 2000) * 0.45) / 4),
-    targetFat: Math.round(((profile.tdee ?? 2000) * 0.28) / 9),
+    targetKcal: calculated.calories,
+    targetProtein: calculated.protein,
+    targetCarbs: calculated.carbs,
+    targetFat: calculated.fat,
     restrictions: dietary.restrictions,
     allergies: dietary.allergies,
     cuisines: dietary.cuisines,
@@ -278,11 +286,13 @@ async function generateAndSaveMealPlan(
         weekNumber,
         startDate,
         endDate: new Date(startDate.getTime() + weeks * 7 * 24 * 60 * 60 * 1000),
-        totalKcal: generated.totalKcal,
+        totalKcal: Math.round(
+          (generated.proteinG || 0) * 4 + (generated.carbsG || 0) * 4 + (generated.fatG || 0) * 9
+        ),
         proteinG: generated.proteinG,
         carbsG: generated.carbsG,
         fatG: generated.fatG,
-        status: safety.passed ? 'UNDER_REVIEW' : 'FLAGGED',
+        status: safety.passed ? 'APPROVED' : 'FLAGGED',
         safetyWarnings: safety.warnings,
         safetyBlockers: safety.blockers,
         shoppingList: generated.shoppingList as object,
@@ -300,7 +310,9 @@ async function generateAndSaveMealPlan(
           mealNumber: meal.mealNumber,
           mealName: meal.mealName,
           scheduledAt: meal.scheduledAt,
-          totalKcal: meal.totalKcal,
+          totalKcal: Math.round(
+            (meal.proteinG || 0) * 4 + (meal.carbsG || 0) * 4 + (meal.fatG || 0) * 9
+          ),
           proteinG: meal.proteinG,
           carbsG: meal.carbsG,
           fatG: meal.fatG
@@ -314,7 +326,7 @@ async function generateAndSaveMealPlan(
             foodId: f.foodId,
             foodName: f.foodName,
             amountG: f.amountG,
-            calories: f.calories,
+            calories: Math.round((f.proteinG || 0) * 4 + (f.carbsG || 0) * 4 + (f.fatG || 0) * 9),
             proteinG: f.proteinG,
             carbsG: f.carbsG,
             fatG: f.fatG

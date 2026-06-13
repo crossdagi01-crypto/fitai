@@ -15,6 +15,17 @@ export interface TimeframeBin {
   free: number;
 }
 
+/**
+ * Aggregate signup data for ALL users (any role).
+ * Classifies as "premium" if plan is PRO/ELITE/ESSENTIAL, "free" if FREE.
+ */
+export function aggregateSignupData(
+  timeframe: string,
+  users: { plan: string; role?: string; createdAt: Date }[]
+): { chartData: TimeframeBin[]; subTitle: string; timeframeLabel: string } {
+  return aggregateTimeframeData(timeframe, users);
+}
+
 export function aggregateTimeframeData(
   timeframe: string,
   users: { plan: string; createdAt: Date }[]
@@ -203,6 +214,7 @@ export function aggregateTimeframeData(
   }
 
   // Aggregate user records into bins
+  // "premium" = any paid plan (PRO, ELITE, ESSENTIAL), "free" = FREE plan
   users.forEach((u) => {
     const date = new Date(u.createdAt);
     const bin = bins.find((b) => date >= b.start && date <= b.end);
