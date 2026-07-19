@@ -112,7 +112,7 @@ export default function Chatbot() {
                 <CardHeader className='flex flex-row items-center justify-between'>
                   <CardTitle className='text-lg font-bold flex items-center gap-2'>
                     <Bot className='text-primary' />
-                    Wadada Assistant
+                    FitLife AI Assistant
                   </CardTitle>
                   <Button variant='ghost' size='icon' onClick={() => setIsOpen(false)}>
                     <X className='h-4 w-4' />

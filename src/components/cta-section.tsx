@@ -99,7 +99,7 @@ export default function CTASection() {
               size='xxl'
               className='font-bold text-xl tracking-wide px-12 py-4 bg-gray-900 hover:bg-gray-800 text-white border-2 border-gray-900 hover:scale-105 transition-all duration-300'
             >
-              JOIN WADADA NOW
+              START YOUR FITNESS JOURNEY
             </LiquidButton>
           </motion.div>
 
