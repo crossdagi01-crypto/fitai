@@ -13,6 +13,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     Sentry.captureException(error);
+    console.error('[GlobalError]', error);
   }, [error]);
 
   return (
@@ -25,6 +26,19 @@ export default function GlobalError({
             <p className='text-sm text-muted-foreground'>
               We could not load this page. Please try again, or return to the homepage.
             </p>
+            {error.message && (
+              <details className='text-left'>
+                <summary className='cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground'>
+                  Diagnostic details
+                </summary>
+                <pre className='mt-2 overflow-auto rounded-md bg-muted p-3 text-xs text-destructive'>
+                  {error.message}
+                  {error.digest && `\nRef: ${error.digest}`}
+                  {'\n'}
+                  {error.stack?.split('\n').slice(0, 8).join('\n')}
+                </pre>
+              </details>
+            )}
             <div className='flex flex-col justify-center gap-3 sm:flex-row'>
               <button
                 type='button'
@@ -40,9 +54,6 @@ export default function GlobalError({
                 Go home
               </Link>
             </div>
-            {error.digest && (
-              <p className='text-xs text-muted-foreground'>Reference: {error.digest}</p>
-            )}
           </section>
         </main>
       </body>

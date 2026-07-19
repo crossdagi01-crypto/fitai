@@ -227,6 +227,15 @@ const baseConfig: NextConfig = {
     return config;
   },
 
+  // ── Turbopack configuration ────────────────────────────
+  // Next.js 16 defaults to Turbopack. An empty turbopack config is required
+  // when webpack config is present, otherwise the build fails with:
+  // "This build is using Turbopack, with a `webpack` config and no `turbopack` config."
+  // The build script uses --webpack, but Vercel's build environment may not
+  // pass the flag correctly. This empty object satisfies Turbopack's check
+  // while the webpack config handles the actual bundling.
+  turbopack: {},
+
   // ── Packages that need server-side transpilation ───────
   transpilePackages: [],
 
