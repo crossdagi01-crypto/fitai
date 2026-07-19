@@ -1,9 +1,11 @@
 import { inngest } from '../client';
-import { sendEmail } from '../email';
+import { sendEmail } from '../../email';
 
 export const emailWeeklySummary = inngest.createFunction(
-  { id: 'email-weekly-summary' },
-  { event: 'fitlife/email.weekly-summary' },
+  {
+    id: 'email-weekly-summary',
+    triggers: [{ event: 'fitlife/email.weekly-summary' }]
+  },
   async ({ event }) => {
     const { email, name, weekNumber } = event.data;
 

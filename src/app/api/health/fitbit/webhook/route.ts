@@ -16,17 +16,21 @@ export async function GET(req: NextRequest) {
     return new Response('Missing verification code', { status: 400 });
   }
 
-  // Fitbit expects the endpoint to return 204 No Content if the code matches our subscription secret,
-  // or return the code back under certain setup configurations. We support both safely.
-  const expectedSecret = process.env.FITBIT_SUBSCRIBER_CODE || 'mock-verification-code';
+  // Fitbit expects the endpoint to return 204 No Content if the code matches our subscription secret
+  const expectedSecret = process.env.FITBIT_SUBSCRIBER_CODE;
 
-  if (verifyCode === expectedSecret || verifyCode === 'mock-verification-code') {
-    logger.info('[FITBIT_WEBHOOK_VERIFY] Successful verification callback');
-    return new Response(null, { status: 204 });
+  if (!expectedSecret) {
+    logger.error('[FITBIT_WEBHOOK_VERIFY] FITBIT_SUBSCRIBER_CODE not configured');
+    return new Response('Server misconfigured', { status: 500 });
   }
 
-  logger.warn('[FITBIT_WEBHOOK_VERIFY] Verification mismatch', { verifyCode });
-  return new Response('Mismatch', { status: 404 });
+  if (verifyCode !== expectedSecret) {
+    logger.warn('[FITBIT_WEBHOOK_VERIFY] Verification mismatch', { verifyCode });
+    return new Response('Mismatch', { status: 404 });
+  }
+
+  logger.info('[FITBIT_WEBHOOK_VERIFY] Successful verification callback');
+  return new Response(null, { status: 204 });
 }
 
 /**

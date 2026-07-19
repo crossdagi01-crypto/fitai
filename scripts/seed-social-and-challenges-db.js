@@ -4,15 +4,24 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('--- Seeding Social Challenges and Community Feed ---');
 
-  // 1. Get Dagmawi user ID
-  const user = await prisma.user.findFirst({
-    where: { email: 'crossdagi@gmail.com' }
-  });
+// 1. Get or create Dagmawi user ID
+let user = await prisma.user.findFirst({
+  where: { email: 'crossdagi@gmail.com' }
+});
 
-  if (!user) {
-    console.error('ERROR: crossdagi@gmail.com user not found!');
-    return;
-  }
+if (!user) {
+  console.log('User not found, creating crossdagi@gmail.com demo user...');
+  user = await prisma.user.create({
+    data: {
+      email: 'crossdagi@gmail.com',
+      name: 'Dagmawi Demo',
+      role: 'CLIENT',
+    }
+  });
+  console.log('Created user:', user.id);
+} else {
+  console.log('Found existing user:', user.id);
+}
 
   // 2. Seed Challenges if none exist
   const existingChallenges = await prisma.challenge.count();

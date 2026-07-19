@@ -58,8 +58,42 @@ export function GamificationCard() {
   useEffect(() => {
     fetch('/api/gamification')
       .then((r) => r.json())
-      .then(setData)
-      .catch(console.error)
+      .then((json) => {
+        // Guard: only accept a valid shaped response (not an error object)
+        if (json && typeof json.totalXp === 'number') {
+          setData(json);
+        } else {
+          // API returned an error shape — use safe zero-state
+          setData({
+            totalXp: 0,
+            level: 1,
+            levelTitle: 'RECRUIT',
+            currentXp: 0,
+            nextLevelXp: 100,
+            streak: 0,
+            longestStreak: 0,
+            totalWorkouts: 0,
+            xpThisWeek: 0,
+            xpLastWeek: 0,
+            achievements: []
+          });
+        }
+      })
+      .catch(() =>
+        setData({
+          totalXp: 0,
+          level: 1,
+          levelTitle: 'RECRUIT',
+          currentXp: 0,
+          nextLevelXp: 100,
+          streak: 0,
+          longestStreak: 0,
+          totalWorkouts: 0,
+          xpThisWeek: 0,
+          xpLastWeek: 0,
+          achievements: []
+        })
+      )
       .finally(() => setLoading(false));
 
     // Define challenges rotating by day of the week

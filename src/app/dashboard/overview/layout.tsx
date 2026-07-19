@@ -4,6 +4,7 @@ import { Icons } from '@/components/icons';
 import React from 'react';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   DollarSign,
@@ -44,18 +45,23 @@ export default async function OverViewLayout({
   }
 
   // ─── Aggregate REAL metrics from ALL users ───────────────────────────
-  const allUsers = await prisma.user.findMany({
-    where: { deletedAt: null },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      plan: true,
-      createdAt: true,
-      image: true
-    }
-  });
+  const allUsers = await dbSafe(
+    () =>
+      prisma.user.findMany({
+        where: { deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          plan: true,
+          createdAt: true,
+          image: true
+        }
+      }),
+    [],
+    'layout/allUsers'
+  );
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
@@ -82,27 +88,42 @@ export default async function OverViewLayout({
   const newSignups7d = allUsers.filter((u) => u.createdAt >= sevenDaysAgo).length;
 
   // Revenue from subscription events
-  const totalRevenueSum = await prisma.subscriptionEvent.aggregate({
-    where: { eventType: { in: ['invoice_paid', 'subscription_created'] } },
-    _sum: { amount: true }
-  });
+  const totalRevenueSum = await dbSafe(
+    () =>
+      prisma.subscriptionEvent.aggregate({
+        where: { eventType: { in: ['invoice_paid', 'subscription_created'] } },
+        _sum: { amount: true }
+      }),
+    { _sum: { amount: 0 } },
+    'layout/totalRevenue'
+  );
   const totalRevenue = totalRevenueSum._sum.amount ?? 0;
 
   // Revenue last 30d vs previous 30d
-  const revenue30d = await prisma.subscriptionEvent.aggregate({
-    where: {
-      eventType: { in: ['invoice_paid', 'subscription_created'] },
-      createdAt: { gte: thirtyDaysAgo }
-    },
-    _sum: { amount: true }
-  });
-  const revenuePrev30d = await prisma.subscriptionEvent.aggregate({
-    where: {
-      eventType: { in: ['invoice_paid', 'subscription_created'] },
-      createdAt: { gte: sixtyDaysAgo, lt: thirtyDaysAgo }
-    },
-    _sum: { amount: true }
-  });
+  const revenue30d = await dbSafe(
+    () =>
+      prisma.subscriptionEvent.aggregate({
+        where: {
+          eventType: { in: ['invoice_paid', 'subscription_created'] },
+          createdAt: { gte: thirtyDaysAgo }
+        },
+        _sum: { amount: true }
+      }),
+    { _sum: { amount: 0 } },
+    'layout/revenue30d'
+  );
+  const revenuePrev30d = await dbSafe(
+    () =>
+      prisma.subscriptionEvent.aggregate({
+        where: {
+          eventType: { in: ['invoice_paid', 'subscription_created'] },
+          createdAt: { gte: sixtyDaysAgo, lt: thirtyDaysAgo }
+        },
+        _sum: { amount: true }
+      }),
+    { _sum: { amount: 0 } },
+    'layout/revenuePrev30d'
+  );
   const revCurrent = revenue30d._sum.amount ?? 0;
   const revPrevious = revenuePrev30d._sum.amount ?? 0;
   const revenueGrowth =
@@ -116,9 +137,17 @@ export default async function OverViewLayout({
         : 0;
 
   // Additional stats
-  const totalProfiles = await prisma.userProfile.count({ where: { onboardingComplete: true } });
-  const totalMealPlans = await prisma.mealPlan.count();
-  const totalTrainingPrograms = await prisma.trainingProgram.count();
+  const totalProfiles = await dbSafe(
+    () => prisma.userProfile.count({ where: { onboardingComplete: true } }),
+    0,
+    'layout/totalProfiles'
+  );
+  const totalMealPlans = await dbSafe(() => prisma.mealPlan.count(), 0, 'layout/totalMealPlans');
+  const totalTrainingPrograms = await dbSafe(
+    () => prisma.trainingProgram.count(),
+    0,
+    'layout/totalTrainingPrograms'
+  );
 
   const adminContent = (
     <div className='space-y-6'>

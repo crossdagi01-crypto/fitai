@@ -1,4 +1,4 @@
-﻿import { auth } from '@/lib/auth';
+import { auth } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
@@ -153,7 +153,20 @@ export async function GET() {
         details: muscleDetails
       }
     });
-  } catch (err) {
+  } catch (err: any) {
+    // DB offline / paused — return empty muscle map so the UI renders gracefully
+    const msg = err?.message ?? '';
+    if (
+      msg.includes('ENOTFOUND') ||
+      msg.includes('tenant/user') ||
+      msg.includes("Can't reach database server") ||
+      msg.includes('connect ECONNREFUSED')
+    ) {
+      return NextResponse.json({
+        success: true,
+        weeklyMuscles: { primaryMuscles: [], secondaryMuscles: [], intensity: {}, details: {} }
+      });
+    }
     logger.error('[WEEKLY_MUSCLES_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

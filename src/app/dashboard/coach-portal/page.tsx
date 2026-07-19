@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import CoachPortalClient from '@/features/coach/components/coach-portal-client';
@@ -17,9 +18,10 @@ export default async function CoachPortalPage() {
   const role = session.user.role;
 
   // Fetch coach profile to check approval status
-  const coachProfile = await prisma.coachProfile.findUnique({
-    where: { userId: session.user.id }
-  });
+  const coachProfile = await dbSafe(
+    () => prisma.coachProfile.findUnique({ where: { userId: session.user.id } }),
+    null
+  );
 
   // If role is not COACH or ADMIN, check application status
   if (role !== 'COACH' && role !== 'ADMIN') {
@@ -35,33 +37,41 @@ export default async function CoachPortalPage() {
   // Ensure coach profile exists (lazy upsert for existing COACH users)
   const finalProfile =
     coachProfile ||
-    (await prisma.coachProfile.create({
-      data: {
-        userId: session.user.id,
-        status: 'APPROVED',
-        commissionRate: 0.8
-      }
-    }));
+    (await dbSafe(
+      () =>
+        prisma.coachProfile.create({
+          data: {
+            userId: session.user.id,
+            status: 'APPROVED',
+            commissionRate: 0.8
+          }
+        }),
+      null
+    ));
 
   // Fetch client assignments
-  const clients = await prisma.coachAssignment.findMany({
-    where: { coachId: session.user.id },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          image: true,
-          profile: true,
-          progressLogs: {
-            orderBy: { loggedAt: 'desc' },
-            take: 3
+  const clients = await dbSafe(
+    () =>
+      prisma.coachAssignment.findMany({
+        where: { coachId: session.user.id },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              image: true,
+              profile: true,
+              progressLogs: {
+                orderBy: { loggedAt: 'desc' },
+                take: 3
+              }
+            }
           }
         }
-      }
-    }
-  });
+      }),
+    []
+  );
 
   // Format assignments list
   const formattedClients = clients.map((c) => ({
@@ -74,16 +84,20 @@ export default async function CoachPortalPage() {
   }));
 
   // Fetch wallet earnings
-  const trainerUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { walletBalance: true, walletBalanceCents: true }
-  });
+  const trainerUser = await dbSafe(
+    () =>
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { walletBalance: true, walletBalanceCents: true }
+      }),
+    null
+  );
 
   return (
     <PageContainer pageTitle='Trainer Dashboard'>
       <CoachPortalClient
         initialClients={formattedClients}
-        coachProfile={JSON.parse(JSON.stringify(finalProfile))}
+        coachProfile={finalProfile ? JSON.parse(JSON.stringify(finalProfile)) : null}
         walletBalance={trainerUser?.walletBalance || 0}
       />
     </PageContainer>

@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import { ProgressPageClient } from '@/features/progress/components/progress-page-client';
@@ -21,32 +22,44 @@ export default async function ProgressPage() {
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
   const [progressLogs, profile, weekSessions, currentMealPlan] = await Promise.all([
-    prisma.progressLog.findMany({
-      where: { userId: session.user.id, loggedAt: { gte: thirtyDaysAgo } },
-      orderBy: { loggedAt: 'asc' }
-    }),
-    prisma.userProfile.findUnique({ where: { userId: session.user.id } }),
-    prisma.trainingSession.findMany({
-      where: {
-        userId: session.user.id,
-        scheduledDate: {
-          gte: startOfWeek(new Date(), { weekStartsOn: 1 }),
-          lte: endOfWeek(new Date(), { weekStartsOn: 1 })
-        },
-        status: 'COMPLETED'
-      },
-      include: { logs: true }
-    }),
-    prisma.mealPlan.findFirst({
-      where: { userId: session.user.id, status: { not: 'ARCHIVED' } },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        meals: {
-          where: { dayNumber: new Date().getDay() === 0 ? 7 : new Date().getDay() },
-          include: { foods: true }
-        }
-      }
-    })
+    dbSafe(
+      () =>
+        prisma.progressLog.findMany({
+          where: { userId: session.user.id, loggedAt: { gte: thirtyDaysAgo } },
+          orderBy: { loggedAt: 'asc' }
+        }),
+      []
+    ),
+    dbSafe(() => prisma.userProfile.findUnique({ where: { userId: session.user.id } }), null),
+    dbSafe(
+      () =>
+        prisma.trainingSession.findMany({
+          where: {
+            userId: session.user.id,
+            scheduledDate: {
+              gte: startOfWeek(new Date(), { weekStartsOn: 1 }),
+              lte: endOfWeek(new Date(), { weekStartsOn: 1 })
+            },
+            status: 'COMPLETED'
+          },
+          include: { logs: true }
+        }),
+      []
+    ),
+    dbSafe(
+      () =>
+        prisma.mealPlan.findFirst({
+          where: { userId: session.user.id, status: { not: 'ARCHIVED' } },
+          orderBy: { createdAt: 'desc' },
+          include: {
+            meals: {
+              where: { dayNumber: new Date().getDay() === 0 ? 7 : new Date().getDay() },
+              include: { foods: true }
+            }
+          }
+        }),
+      null
+    )
   ]);
 
   // Build 7-day volume data

@@ -6,7 +6,7 @@
  */
 
 import { useMemo } from 'react';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/hooks/use-session';
 import type { NavItem, NavGroup } from '@/types';
 
 export function useFilteredNavItems(items: NavItem[]) {

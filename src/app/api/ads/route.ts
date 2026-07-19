@@ -1,4 +1,4 @@
-﻿/**
+/**
  * GET /api/ads — Fetch active targeted ads based on current user plan
  */
 
@@ -35,7 +35,17 @@ export async function GET() {
     });
 
     return NextResponse.json(campaigns);
-  } catch (err) {
+  } catch (err: any) {
+    // DB offline — return empty ads list so the UI renders without ads
+    const msg = err?.message ?? '';
+    if (
+      msg.includes('ENOTFOUND') ||
+      msg.includes('tenant/user') ||
+      msg.includes("Can't reach database server") ||
+      msg.includes('connect ECONNREFUSED')
+    ) {
+      return NextResponse.json([]);
+    }
     logger.error('[GET_USER_ADS_ERROR]', err);
     return NextResponse.json({ error: 'Failed to fetch targeted advertisements' }, { status: 500 });
   }

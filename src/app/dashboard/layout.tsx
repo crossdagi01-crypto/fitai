@@ -9,6 +9,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { ImpersonationBanner } from '@/components/layout/impersonation-banner';
 
 export const metadata: Metadata = {
@@ -28,10 +29,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   let resolvedRole = session?.user?.role;
   if (session?.user?.id && resolvedRole !== 'PARTNER' && resolvedRole !== 'ADMIN') {
-    const partner = await prisma.partner.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true }
-    });
+    const partner = await dbSafe(
+      () =>
+        prisma.partner.findUnique({
+          where: { userId: session!.user.id },
+          select: { id: true }
+        }),
+      null,
+      'layout/partner'
+    );
     if (partner) {
       resolvedRole = 'PARTNER';
     }

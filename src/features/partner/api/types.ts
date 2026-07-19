@@ -22,7 +22,7 @@ export interface CommissionListItem {
   id: string;
   amount: number;
   month: string;
-  status: 'PENDING' | 'PAID';
+  status: 'PENDING' | 'RESERVED' | 'PAID';
   paidAt: string | null;
   clientAmount: number | null;
   referralName: string;

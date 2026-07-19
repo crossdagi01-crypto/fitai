@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import { MealPlanClient } from '@/features/meals/components/meal-plan-client';
@@ -16,20 +17,21 @@ export default async function MealsPage() {
   if (!session?.user?.id) redirect('/auth/sign-in');
 
   const [allPlans, profile] = await Promise.all([
-    prisma.mealPlan.findMany({
-      where: {
-        userId: session.user.id,
-        status: { not: 'ARCHIVED' }
-      },
-      orderBy: { weekNumber: 'asc' },
-      include: {
-        meals: {
-          include: { foods: true },
-          orderBy: [{ dayNumber: 'asc' }, { mealNumber: 'asc' }]
-        }
-      }
-    }),
-    prisma.userProfile.findUnique({ where: { userId: session.user.id } })
+    dbSafe(
+      () =>
+        prisma.mealPlan.findMany({
+          where: { userId: session.user.id, status: { not: 'ARCHIVED' } },
+          orderBy: { weekNumber: 'asc' },
+          include: {
+            meals: {
+              include: { foods: true },
+              orderBy: [{ dayNumber: 'asc' }, { mealNumber: 'asc' }]
+            }
+          }
+        }),
+      []
+    ),
+    dbSafe(() => prisma.userProfile.findUnique({ where: { userId: session.user.id } }), null)
   ]);
 
   // Serialize plans for the client component
@@ -94,10 +96,10 @@ export default async function MealsPage() {
   const targetFat = activePlan ? Math.round(activePlan.fatG ?? calculated.fat) : calculated.fat;
 
   // Query live popular recipes from the Supabase database
-  let dbRecipes = await prisma.recipe.findMany({
-    take: 4,
-    orderBy: { createdAt: 'desc' }
-  });
+  let dbRecipes = await dbSafe(
+    () => prisma.recipe.findMany({ take: 4, orderBy: { createdAt: 'desc' } }),
+    [] as any[]
+  );
 
   // Auto-seed default gourmet recipes if the database table is empty
   if (dbRecipes.length === 0) {
@@ -256,8 +258,8 @@ export default async function MealsPage() {
   const serializedRecipes = dbRecipes.map((r) => ({
     name: r.name,
     description: r.description ?? '',
-    cuisine: r.cuisine.map((c) => c.toLowerCase().replace('_', ' ')),
-    dietaryTags: r.dietaryTags.map((t) => t.toLowerCase().replace('_', ' ')),
+    cuisine: r.cuisine.map((c: string) => c.toLowerCase().replace('_', ' ')),
+    dietaryTags: r.dietaryTags.map((t: string) => t.toLowerCase().replace('_', ' ')),
     calories: r.calories ?? 0,
     proteinG: Math.round(r.proteinG ?? 0),
     carbsG: Math.round(r.carbsG ?? 0),

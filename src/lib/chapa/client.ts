@@ -82,24 +82,23 @@ async function fetchWithTimeout(url: string, options: any, timeoutMs = 2000): Pr
 class ChapaClient {
   private secretKey: string;
   private webhookSecret: string;
-  private isMockMode: boolean;
   private sdk: Chapa | null = null;
 
   constructor() {
     this.secretKey = process.env.CHAPA_SECRET_KEY || process.env.CHAPA_API_KEY || '';
     this.webhookSecret = process.env.CHAPA_WEBHOOK_SECRET || '';
-    this.isMockMode = !this.secretKey;
 
-    if (this.isMockMode) {
-      console.warn(
-        '⚠️ CHAPA_SECRET_KEY/CHAPA_API_KEY is missing. Chapa client is running in MOCK mode.'
+    if (!this.secretKey) {
+      throw new Error(
+        'CHAPA_SECRET_KEY or CHAPA_API_KEY is required. Payments cannot be processed without a valid Chapa secret key. ' +
+          'Set the environment variable in your deployment configuration.'
       );
-    } else {
-      this.sdk = new Chapa({
-        secretKey: this.secretKey,
-        webhookSecret: this.webhookSecret || undefined
-      });
     }
+
+    this.sdk = new Chapa({
+      secretKey: this.secretKey,
+      webhookSecret: this.webhookSecret || undefined
+    });
   }
 
   async initializeTransaction(
@@ -127,14 +126,8 @@ class ChapaClient {
       console.error('[ChapaClient] Failed to log pending ChapaPayment:', dbErr);
     }
 
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Initializing transaction', payload);
-      // We encode parameters in the mock checkout URL so our Mock Payment page on /dashboard/billing or /dashboard/wallet can use them
-      const mockCheckoutUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/billing?mock-chapa-ref=${payload.tx_ref}&mock-amount=${payload.amount}&mock-currency=${payload.currency}`;
-      return {
-        checkout_url: mockCheckoutUrl,
-        status: 'success'
-      };
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -169,62 +162,8 @@ class ChapaClient {
   }
 
   async verifyTransaction(txRef: string): Promise<ChapaVerifyResponse> {
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Verifying transaction', txRef);
-      const payment = await prisma.chapaPayment.findUnique({
-        where: { tx_ref: txRef }
-      });
-      const subEvent = await prisma.subscriptionEvent.findFirst({
-        where: { externalId: txRef }
-      });
-
-      const userId = payment?.userId || subEvent?.userId || 'mock-user-id';
-      const amount = payment?.amount || subEvent?.amount || 500;
-      const currency = payment?.currency || subEvent?.currency || 'ETB';
-      const paymentType = payment?.paymentType || (subEvent ? 'subscription' : 'deposit');
-
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { name: true, email: true }
-      });
-
-      const first_name = user?.name?.split(' ')[0] || 'Mock';
-      const last_name = user?.name?.split(' ')[1] || 'User';
-      const email = user?.email || 'mockuser@example.com';
-
-      const meta: Record<string, any> = {
-        userId,
-        type: paymentType
-      };
-
-      if (paymentType === 'subscription') {
-        meta.plan = amount >= 2000 ? 'ELITE' : amount >= 1000 ? 'PRO' : 'ESSENTIAL';
-      }
-
-      if (payment && payment.chapaResponse) {
-        const payloadMeta = (payment.chapaResponse as any)?.meta;
-        if (payloadMeta) {
-          Object.assign(meta, payloadMeta);
-        }
-      }
-
-      return {
-        message: 'Transaction verified successfully (Mock)',
-        status: 'success',
-        data: {
-          first_name,
-          last_name,
-          email,
-          phone_number: '0912345678',
-          amount,
-          charge: amount * 0.035,
-          currency,
-          status: 'success',
-          reference: 'mock-ref-' + txRef,
-          tx_ref: txRef,
-          meta
-        }
-      };
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -260,13 +199,8 @@ class ChapaClient {
     account_number: string;
     reference: string;
   }): Promise<{ status: string; message: string; data: any }> {
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Initiating transfer', payload);
-      return {
-        status: 'success',
-        message: 'Transfer queued successfully (Mock Mode)',
-        data: { reference: payload.reference }
-      };
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -291,13 +225,8 @@ class ChapaClient {
   }
 
   async verifyTransfer(reference: string): Promise<{ status: string; message: string; data: any }> {
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Verifying transfer', reference);
-      return {
-        status: 'success',
-        message: 'Transfer verified successfully (Mock)',
-        data: { status: 'success', reference }
-      };
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -331,12 +260,8 @@ class ChapaClient {
   async createSubaccount(
     payload: ChapaSubaccountPayload
   ): Promise<{ subaccount_id: string; status: string }> {
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Creating subaccount', payload);
-      return {
-        subaccount_id: `mock-subaccount-${payload.account_number}-${Date.now()}`,
-        status: 'success'
-      };
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -360,26 +285,8 @@ class ChapaClient {
   }
 
   async getBanks(): Promise<ChapaBank[]> {
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Listing banks');
-      return [
-        { id: '1', name: 'Commercial Bank of Ethiopia (CBE)', code: '1' },
-        { id: '2', name: 'Awash International Bank', code: '2' },
-        { id: '3', name: 'Dashen Bank', code: '3' },
-        { id: '4', name: 'Telebirr Payout', code: '4' },
-        { id: '5', name: 'CBE Birr Wallet', code: '5' },
-        { id: '6', name: 'Safaricom M-Pesa Payout', code: '6' },
-        { id: '7', name: 'Coopay-Ebirr (Coop Bank of Oromia)', code: '7' },
-        { id: '8', name: 'Bank of Abyssinia', code: '8' },
-        { id: '9', name: 'Amhara Bank', code: '9' },
-        { id: '10', name: 'Hibret Bank', code: '10' },
-        { id: '11', name: 'Lion International Bank', code: '11' },
-        { id: '12', name: 'Bunna International Bank', code: '12' },
-        { id: '13', name: 'Zemen Bank', code: '13' },
-        { id: '14', name: 'Wegagen Bank', code: '14' },
-        { id: '15', name: 'Oromia Bank', code: '15' },
-        { id: '16', name: 'Abay Bank', code: '16' }
-      ];
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -397,16 +304,8 @@ class ChapaClient {
   }
 
   async getBalance(): Promise<{ balance: number; currency: string }> {
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Fetching wallet balance');
-      const payments = await prisma.chapaPayment.findMany({
-        where: { status: 'success' }
-      });
-      const totalBalance = payments.reduce((acc, p) => acc + p.amount, 0);
-      return {
-        balance: totalBalance,
-        currency: 'ETB'
-      };
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -437,50 +336,8 @@ class ChapaClient {
   }
 
   async getTransactions(): Promise<any> {
-    if (this.isMockMode || !this.sdk) {
-      console.log('Chapa [Mock Mode]: Fetching recent gateway transaction logs');
-      const payments = await prisma.chapaPayment.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: 50
-      });
-
-      const userIds = Array.from(new Set(payments.map((p) => p.userId).filter(Boolean)));
-      const users = await prisma.user.findMany({
-        where: { id: { in: userIds } }
-      });
-      const userMap = new Map(users.map((u) => [u.id, u]));
-
-      const transactions = payments.map((p) => {
-        const user = userMap.get(p.userId);
-        const nameParts = (user?.name || '').trim().split(/\s+/);
-        const first_name = nameParts[0] || 'Guest';
-        const last_name = nameParts.slice(1).join(' ') || 'User';
-
-        return {
-          status: p.status,
-          ref_id: p.reference,
-          type: p.paymentType || 'charge',
-          created_at: p.createdAt.toISOString(),
-          currency: p.currency,
-          amount: p.amount.toFixed(2),
-          charge: (p.amount * 0.035).toFixed(2),
-          payment_method: p.paymentMethod || 'telebirr',
-          customer: {
-            first_name,
-            last_name,
-            email: user?.email || 'no-email@example.com',
-            mobile: ''
-          }
-        };
-      });
-
-      return {
-        status: 'success',
-        message: 'Transactions retrieved (Mock DB Mode)',
-        data: {
-          transactions
-        }
-      };
+    if (!this.sdk) {
+      throw new Error('Chapa SDK not initialized. Check CHAPA_SECRET_KEY configuration.');
     }
 
     try {
@@ -518,7 +375,9 @@ class ChapaClient {
   verifyWebhookSignature(rawBody: string, signature: string): boolean {
     const webhookSecret = this.webhookSecret || this.secretKey;
     if (!webhookSecret) {
-      return this.isMockMode;
+      throw new Error(
+        'Chapa webhook secret not configured. Set CHAPA_WEBHOOK_SECRET or CHAPA_SECRET_KEY.'
+      );
     }
 
     try {

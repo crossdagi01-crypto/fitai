@@ -14,17 +14,32 @@ export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
 
-  const [user, profile] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { name: true, email: true, plan: true }
-    }),
-    prisma.userProfile.findUnique({
-      where: { userId: session.user.id }
-    })
-  ]);
+  let user = null;
+  let profile = null;
 
-  if (!user) redirect('/auth/sign-in');
+  try {
+    const [dbUser, dbProfile] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { name: true, email: true, plan: true }
+      }),
+      prisma.userProfile.findUnique({
+        where: { userId: session.user.id }
+      })
+    ]);
+    user = dbUser;
+    profile = dbProfile;
+  } catch (err) {
+    console.error('[PROFILE_DB_ERROR]', err);
+  }
+
+  if (!user) {
+    user = {
+      name: session.user.name ?? 'User',
+      email: session.user.email,
+      plan: 'FREE'
+    } as any;
+  }
 
   return (
     <PageContainer>

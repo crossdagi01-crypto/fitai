@@ -1,13 +1,15 @@
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { PieGraph } from '@/features/overview/components/pie-graph';
 
 export default async function Stats() {
   // Get goal distribution from ALL user profiles
-  const profiles = await prisma.userProfile.findMany({
-    select: { goal: true }
-  });
+  const profiles = await dbSafe(
+    () => prisma.userProfile.findMany({ select: { goal: true } }),
+    [],
+    'pie_stats/profiles'
+  );
 
-  // Calculate goal counts
   const goalCounts = {
     MUSCLE_GAIN: 0,
     WEIGHT_LOSS: 0,
@@ -21,16 +23,19 @@ export default async function Stats() {
     }
   });
 
-  // Also get role distribution for secondary insight
-  const roleCounts = await prisma.user.groupBy({
-    by: ['role'],
-    where: { deletedAt: null },
-    _count: { id: true }
-  });
+  const roleCounts = await dbSafe(
+    () =>
+      prisma.user.groupBy({
+        by: ['role'],
+        where: { deletedAt: null },
+        _count: { id: true }
+      }),
+    [],
+    'pie_stats/roleCounts'
+  );
 
   const totalUsers = roleCounts.reduce((sum, r) => sum + r._count.id, 0);
 
-  // Map database enum values to display goals
   const data = [
     { goal: 'Muscle Gain', count: goalCounts.MUSCLE_GAIN, fill: 'var(--color-muscle_gain)' },
     { goal: 'Weight Loss', count: goalCounts.WEIGHT_LOSS, fill: 'var(--color-weight_loss)' },

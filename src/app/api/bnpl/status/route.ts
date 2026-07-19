@@ -25,19 +25,20 @@ export async function GET() {
     // Format response
     const plans = bnplPlans.map((plan) => ({
       id: plan.id,
-      planName: plan.planName,
-      totalAmount: plan.totalAmount,
-      amountPaid: plan.amountPaid,
+      planName: plan.plan,
+      totalAmount: plan.totalAmountEtb,
+      amountPaid: plan.paidInstallments * (plan.totalAmountEtb / plan.installments),
       status: plan.status,
-      totalInstallments: plan.totalInstallments,
+      totalInstallments: plan.installments,
+      paidInstallments: plan.paidInstallments,
       createdAt: plan.createdAt,
       payments: plan.payments.map((p) => ({
         id: p.id,
-        installmentNumber: p.installmentNumber,
-        amount: p.amount,
+        installmentNumber: p.installmentNo,
+        amount: p.amountEtb,
         dueDate: p.dueDate,
         status: p.status,
-        paidDate: p.paidDate
+        paidDate: p.paidAt
       }))
     }));
 

@@ -26,9 +26,18 @@ jobs:
         run: bun run lint:strict
         continue-on-error: false
 
+      - name: Run secret scan
+        run: |
+          echo "Checking for hardcoded secrets..."
+          if grep -rnE "(CHASECK-|sk_live_|sk_test_|AKIA[0-9A-Z]{16}|xox[baprs]-|ghp_[0-9a-zA-Z]{36}|ghs_[0-9a-zA-Z]{36}|eyJhbGciOi)" src/ scripts/ .env.example 2>/dev/null; then
+            echo "ERROR: Potential secrets found in code!"
+            exit 1
+          fi
+          echo "No hardcoded secrets detected."
+
       - name: Run unit tests
         run: bun run test
-        continue-on-error: true
+        continue-on-error: false
 
   e2e-tests:
     runs-on: ubuntu-latest
@@ -54,8 +63,8 @@ jobs:
       - name: Run E2E tests
         run: bun run test:e2e
         env:
-          SKIP_WEBSERVER: "true"
-        continue-on-error: true
+          SKIP_WEBSERVER: "false"
+        continue-on-error: false
 
       - uses: actions/upload-artifact@v4
         if: always()

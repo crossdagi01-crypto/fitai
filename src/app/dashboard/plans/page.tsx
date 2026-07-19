@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { UnifiedPlansPageClient } from '@/features/plans/components/unified-plans-page-client';
 
 export const metadata: Metadata = {
@@ -11,40 +12,38 @@ export const metadata: Metadata = {
 
 async function getPlansData(userId: string) {
   // Get active training program
-  const trainingProgram = await prisma.trainingProgram.findFirst({
-    where: { userId, status: 'active' },
-    include: {
-      sessions: {
-        orderBy: { scheduledDate: 'asc' },
-        take: 7
-      }
-    }
-  });
+  const trainingProgram = await dbSafe(
+    () =>
+      prisma.trainingProgram.findFirst({
+        where: { userId, status: 'active' },
+        include: { sessions: { orderBy: { scheduledDate: 'asc' }, take: 7 } }
+      }),
+    null
+  );
 
   // Get latest meal plan
-  const mealPlan = await prisma.mealPlan.findFirst({
-    where: { userId },
-    orderBy: { createdAt: 'desc' },
-    include: {
-      meals: {
-        orderBy: [{ dayNumber: 'asc' }, { mealNumber: 'asc' }],
-        take: 7
-      }
-    }
-  });
+  const mealPlan = await dbSafe(
+    () =>
+      prisma.mealPlan.findFirst({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        include: { meals: { orderBy: [{ dayNumber: 'asc' }, { mealNumber: 'asc' }], take: 7 } }
+      }),
+    null
+  );
 
   // Get user profile
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true }
-  });
+  const user = await dbSafe(
+    () => prisma.user.findUnique({ where: { id: userId }, include: { profile: true } }),
+    null
+  );
 
   // Get recent progress logs
-  const progressLogs = await prisma.progressLog.findMany({
-    where: { userId },
-    orderBy: { loggedAt: 'desc' },
-    take: 4
-  });
+  const progressLogs = await dbSafe(
+    () =>
+      prisma.progressLog.findMany({ where: { userId }, orderBy: { loggedAt: 'desc' }, take: 4 }),
+    []
+  );
 
   // Check if plans are synchronized
   const hasBothPlans = !!trainingProgram && !!mealPlan;

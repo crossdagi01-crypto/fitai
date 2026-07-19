@@ -1,8 +1,28 @@
 const { PrismaClient } = require('@prisma/client');
 
 async function main() {
-  const prisma = new PrismaClient();
-  const userId = 'cmpglqx4y0000gdlo5zuk75rd'; // crossdagi@gmail.com ID
+const prisma = new PrismaClient();
+
+// Find or create the demo user
+let user = await prisma.user.findFirst({
+  where: { email: 'crossdagi@gmail.com' }
+});
+
+if (!user) {
+  console.log('Creating demo user: crossdagi@gmail.com...');
+  user = await prisma.user.create({
+    data: {
+      email: 'crossdagi@gmail.com',
+      name: 'Dagmawi Demo',
+      role: 'CLIENT',
+    }
+  });
+  console.log('Created user:', user.id);
+} else {
+  console.log('Found existing user:', user.id);
+}
+
+const userId = user.id;
   
   try {
     console.log('Seeding demo training program and session...');

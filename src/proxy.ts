@@ -1,5 +1,5 @@
-import { auth } from '@/lib/auth';
-import { NextRequest, NextResponse } from 'next/server';
+import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { NextResponse, NextRequest } from 'next/server';
 
 // ─────────────────────────────────────────────────────────────
 // Upstash Ratelimit — imported dynamically so it doesn't crash
@@ -119,7 +119,7 @@ function tooManyRequests(reset: number) {
 // Routing definitions
 // ─────────────────────────────────────────────────────────────
 
-const publicRoutes = [
+const isPublicRoute = createRouteMatcher([
   '/',
   '/home',
   '/landing',
@@ -129,10 +129,18 @@ const publicRoutes = [
   '/contact',
   '/privacy-policy',
   '/terms-of-service',
-  '/auth/sign-in',
-  '/auth/sign-up',
-  '/auth/error'
-];
+  '/auth/sign-in(.*)',
+  '/auth/sign-up(.*)',
+  '/auth/forgot-password(.*)',
+  '/auth/reset-password(.*)',
+  '/auth/error',
+  '/api/auth(.*)',
+  '/api/billing/chapa-webhook',
+  '/api/billing/chapa-verify',
+  '/api/health',
+  '/api/inngest'
+]);
+
 const adminRoutes = [
   '/dashboard/admin',
   '/dashboard/users',
@@ -142,12 +150,12 @@ const adminRoutes = [
 const partnerRoutes = ['/dashboard/partner'];
 
 // ─────────────────────────────────────────────────────────────
-// Combined Proxy (Rate Limiter + Auth Router)
+// Combined Proxy (Rate Limiter + Clerk Auth Router)
 // ─────────────────────────────────────────────────────────────
 
-export default auth(async (req) => {
-  const { nextUrl } = req;
-  const { pathname } = nextUrl;
+export default clerkMiddleware(async (authObj, req) => {
+  const { userId } = await authObj();
+  const { pathname } = req.nextUrl;
 
   // 1. Rate Limiting for API Routes
   if (pathname.startsWith('/api/')) {
@@ -156,76 +164,47 @@ export default auth(async (req) => {
         const limiters = await getLimiters();
         const ip = getIp(req);
 
-        // Auth routes — keyed by IP (no session yet)
+        // Auth routes — keyed by IP
         if (pathname.startsWith('/api/auth/')) {
           const result = await limiters.auth(`ip:${ip}`);
           if (!result.success) return tooManyRequests(result.reset);
         } else {
-          // For all other routes, try to get the user ID from the session (populated by auth wrapper)
-          const userId = req.auth?.user?.id ?? `ip:${ip}`;
+          const rateLimitKey = userId ?? `ip:${ip}`;
 
-          // AI generation routes — strict limit
+          // AI generation routes
           if (AI_PATTERNS.some((p) => p.test(pathname))) {
-            const result = await limiters.ai(`ai:${userId}`);
+            const result = await limiters.ai(`ai:${rateLimitKey}`);
             if (!result.success) return tooManyRequests(result.reset);
           }
-          // Billing routes — moderate limit
+          // Billing routes
           else if (pathname.startsWith('/api/billing/')) {
-            const result = await limiters.billing(`billing:${userId}`);
+            const result = await limiters.billing(`billing:${rateLimitKey}`);
             if (!result.success) return tooManyRequests(result.reset);
           }
-          // General API — generous limit
+          // General API
           else {
-            const result = await limiters.api(`api:${userId}`);
+            const result = await limiters.api(`api:${rateLimitKey}`);
             if (!result.success) return tooManyRequests(result.reset);
           }
         }
       } catch (err) {
-        // Rate limiter failure must never block legitimate requests
         console.warn('[PROXY_RATE_LIMIT_ERROR]', err);
       }
     }
   }
 
   // 2. Authentication Routing Checks
-  const isLoggedIn = !!req.auth;
-  const userRole = req.auth?.user?.role;
+  if (!isPublicRoute(req)) {
+    // Automatically redirect to Clerk sign-in if unauthenticated
+    await authObj.protect();
 
-  const isPublicRoute =
-    publicRoutes.some(
-      (route) =>
-        pathname === route ||
-        pathname.startsWith('/api/auth') ||
-        pathname === '/api/billing/chapa-webhook' ||
-        pathname === '/api/billing/chapa-verify'
-    ) || EXEMPT_PATHS.has(pathname);
+    // Role-based route guarding
+    const isAdminRoute = adminRoutes.some((r) => pathname.startsWith(r));
+    const isPartnerRoute = partnerRoutes.some((r) => pathname.startsWith(r));
 
-  // Allow public routes always
-  if (isPublicRoute) return NextResponse.next();
-
-  // Redirect unauthenticated users to sign in (or return 401 for APIs)
-  if (!isLoggedIn) {
-    if (pathname.startsWith('/api/')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const signInUrl = new URL('/auth/sign-in', nextUrl.origin);
-    signInUrl.searchParams.set('callbackUrl', pathname);
-    return NextResponse.redirect(signInUrl);
-  }
-
-  // Admin-only routes
-  if (adminRoutes.some((r) => pathname.startsWith(r))) {
-    if (userRole !== 'ADMIN') {
-      return NextResponse.redirect(new URL('/dashboard/overview', nextUrl.origin));
-    }
-  }
-
-  // Partner-only routes
-  if (partnerRoutes.some((r) => pathname.startsWith(r))) {
-    if (pathname !== '/dashboard/partner' && pathname !== '/dashboard/partner/apply') {
-      if (userRole !== 'PARTNER' && userRole !== 'ADMIN') {
-        return NextResponse.redirect(new URL('/dashboard/overview', nextUrl.origin));
-      }
+    if (isAdminRoute || isPartnerRoute) {
+      // Role checks run in the target server page/API handler where the authenticated
+      // user's email is available. Clerk's currentUser() cannot run inside this proxy.
     }
   }
 
@@ -234,6 +213,8 @@ export default auth(async (req) => {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|robots\\.txt|assets|mockups|leaflet|body\\.obj|next\\.svg|vercel\\.svg|shadcn-dashboard\\.png).*)'
+    '/((?!_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|robots\\.txt|images|assets|mockups|leaflet|body\\.obj|next\\.svg|vercel\\.svg|shadcn-dashboard\\.png).*)',
+    '/(api|trpc)(.*)',
+    '/__clerk/:path*'
   ]
 };

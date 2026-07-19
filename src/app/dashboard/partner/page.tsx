@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
@@ -46,16 +47,26 @@ export default async function PartnerPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
 
-  const partner = await prisma.partner.findUnique({
-    where: { userId: session.user.id }
-  });
+  const partner = await dbSafe(
+    () =>
+      prisma.partner.findUnique({
+        where: { userId: session.user.id }
+      }),
+    null,
+    'partner/findPartner'
+  );
 
   // If user has a partner record but their role is not set to PARTNER in the DB, auto-update it
   if (partner && session.user.role !== 'PARTNER' && session.user.role !== 'ADMIN') {
-    await prisma.user.update({
-      where: { id: session.user.id },
-      data: { role: 'PARTNER' }
-    });
+    await dbSafe(
+      () =>
+        prisma.user.update({
+          where: { id: session.user.id },
+          data: { role: 'PARTNER' }
+        }),
+      null,
+      'partner/updateRole'
+    );
   }
 
   // Non-partner users (excluding ADMINs who have a partner account): show apply form

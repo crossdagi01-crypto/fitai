@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import type { Metadata } from 'next';
@@ -18,30 +19,37 @@ export default async function TrainingProgramPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
 
-  const program = await prisma.trainingProgram.findFirst({
-    where: { userId: session.user.id, status: 'active' },
-    include: {
-      sessions: {
-        orderBy: [{ weekNumber: 'asc' }, { dayOfWeek: 'asc' }],
+  const program = await dbSafe(
+    () =>
+      prisma.trainingProgram.findFirst({
+        where: { userId: session.user.id, status: 'active' },
         include: {
-          exercises: { orderBy: { orderIndex: 'asc' } }
+          sessions: {
+            orderBy: [{ weekNumber: 'asc' }, { dayOfWeek: 'asc' }],
+            include: { exercises: { orderBy: { orderIndex: 'asc' } } }
+          }
         }
-      }
-    }
-  });
+      }),
+    null
+  );
 
   if (!program) {
-    const pendingProgram = await prisma.trainingProgram.findFirst({
-      where: {
-        userId: session.user.id,
-        status: { in: ['pending_review', 'under_review'] }
-      }
-    });
+    const pendingProgram = await dbSafe(
+      () =>
+        prisma.trainingProgram.findFirst({
+          where: { userId: session.user.id, status: { in: ['pending_review', 'under_review'] } }
+        }),
+      null
+    );
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { profile: { select: { id: true } } }
-    });
+    const user = await dbSafe(
+      () =>
+        prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { profile: { select: { id: true } } }
+        }),
+      null
+    );
     const hasProfile = !!user?.profile;
 
     if (pendingProgram) {
@@ -106,11 +114,15 @@ export default async function TrainingProgramPage() {
   // Fetch exercise logs (last 60 days for progression charts)
   const since = new Date();
   since.setDate(since.getDate() - 60);
-  const exerciseLogs = await prisma.exerciseLog.findMany({
-    where: { userId: session.user.id, loggedAt: { gte: since } },
-    orderBy: { loggedAt: 'asc' },
-    take: 300
-  });
+  const exerciseLogs = await dbSafe(
+    () =>
+      prisma.exerciseLog.findMany({
+        where: { userId: session.user.id, loggedAt: { gte: since } },
+        orderBy: { loggedAt: 'asc' },
+        take: 300
+      }),
+    []
+  );
 
   return (
     <PageContainer>

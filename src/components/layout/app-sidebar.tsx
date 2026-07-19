@@ -32,7 +32,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 import { Icons } from '../icons';
-import { signOut, useSession } from 'next-auth/react';
+import { useSession } from '@/hooks/use-session';
 
 interface AppSidebarProps {
   defaultRole?: string;
@@ -41,7 +41,7 @@ interface AppSidebarProps {
 export default function AppSidebar({ defaultRole }: AppSidebarProps) {
   const pathname = usePathname();
   const { isOpen } = useMediaQuery();
-  const { data: session } = useSession();
+  const { data: session, signOut } = useSession();
   const router = useRouter();
   const user = session?.user;
   const userRole = defaultRole ?? user?.role ?? 'CLIENT';
@@ -51,7 +51,13 @@ export default function AppSidebar({ defaultRole }: AppSidebarProps) {
   React.useEffect(() => {
     if (session) {
       fetch('/api/user/balance')
-        .then((res) => res.json())
+        .then(async (res) => {
+          const contentType = res.headers.get('content-type') ?? '';
+          if (!res.ok || !contentType.includes('application/json')) {
+            throw new Error('Balance endpoint did not return JSON');
+          }
+          return res.json();
+        })
         .then((data) => {
           if (typeof data.balance === 'number') {
             setBalance(data.balance);

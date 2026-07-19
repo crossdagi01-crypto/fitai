@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -261,7 +261,29 @@ export async function GET(req: NextRequest) {
       totalWorkouts: profile?.totalWorkouts ?? 0,
       achievements
     });
-  } catch (err) {
+  } catch (err: any) {
+    // DB offline — return zeroed gamification profile so UI renders
+    const msg = err?.message ?? '';
+    if (
+      msg.includes('ENOTFOUND') ||
+      msg.includes('tenant/user') ||
+      msg.includes("Can't reach database server") ||
+      msg.includes('connect ECONNREFUSED')
+    ) {
+      return NextResponse.json({
+        totalXp: 0,
+        level: 1,
+        currentXp: 0,
+        nextLevelXp: 100,
+        levelTitle: 'RECRUIT',
+        xpThisWeek: 0,
+        xpLastWeek: 0,
+        streak: 0,
+        longestStreak: 0,
+        totalWorkouts: 0,
+        achievements: []
+      });
+    }
     logger.error('[GAMIFICATION_GET_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
@@ -403,7 +425,17 @@ export async function POST(req: NextRequest) {
       levelTitle,
       achievementsUnlocked
     });
-  } catch (err) {
+  } catch (err: any) {
+    // DB offline — return graceful no-op so the UI doesn't break
+    const msg = err?.message ?? '';
+    if (
+      msg.includes('ENOTFOUND') ||
+      msg.includes('tenant/user') ||
+      msg.includes("Can't reach database server") ||
+      msg.includes('connect ECONNREFUSED')
+    ) {
+      return NextResponse.json({ success: false, offline: true, xpAwarded: 0 });
+    }
     logger.error('[GAMIFICATION_POST_ERROR]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

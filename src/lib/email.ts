@@ -47,7 +47,7 @@ interface SendEmailParams {
   text?: string;
 }
 
-async function sendEmail(params: SendEmailParams): Promise<boolean> {
+export async function sendEmail(params: SendEmailParams): Promise<boolean> {
   const resend = getResend();
   if (!resend) {
     // In dev: log the email instead of sending

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 // Configuration
-const BASE_URL = process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000';
+const BASE_URL = process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3001';
 
 test.describe('FitLife AI Smoke Tests', () => {
   // ─────────────────────────────────────────────────────────────

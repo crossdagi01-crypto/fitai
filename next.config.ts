@@ -47,18 +47,20 @@ const securityHeaders = [
       // 'unsafe-eval' is required by React in development (error overlay, source maps).
       // It is intentionally excluded from production builds.
       process.env.NODE_ENV === 'development'
-        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.youtube.com https://www.googletagmanager.com https://unpkg.com"
-        : "script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com https://unpkg.com",
+        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.youtube.com https://www.googletagmanager.com https://unpkg.com https://*.clerk.accounts.dev https://challenges.cloudflare.com"
+        : "script-src 'self' 'unsafe-inline' https://www.youtube.com https://www.googletagmanager.com https://unpkg.com https://*.clerk.accounts.dev https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
       "font-src 'self' https://fonts.gstatic.com",
       // HTTPS only — no http: sources
-      "img-src 'self' data: blob: https:",
-      // Allow YouTube embeds and AI provider connections
-      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+      "img-src 'self' data: blob: https: https://img.clerk.com",
+      // Allow YouTube embeds, Clerk embeds and AI provider connections
+      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://*.clerk.accounts.dev https://challenges.cloudflare.com",
+      // Support Clerk web workers loaded via blob URLs
+      "worker-src 'self' blob:",
       // Narrowed: specific known providers only — no broad wss:/ws:
       process.env.NODE_ENV === 'development'
-        ? "connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:* https://api.openrouter.ai https://generativelanguage.googleapis.com https://*.ingest.sentry.io https://app.inngest.com wss://app.inngest.com wss://*.upstash.io"
-        : "connect-src 'self' https://api.openrouter.ai https://generativelanguage.googleapis.com https://*.ingest.sentry.io https://app.inngest.com wss://app.inngest.com wss://*.upstash.io",
+        ? "connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:* wss://127.0.0.1:* https://api.openrouter.ai https://generativelanguage.googleapis.com https://*.ingest.sentry.io https://app.inngest.com wss://app.inngest.com wss://*.upstash.io https://*.clerk.accounts.dev https://challenges.cloudflare.com"
+        : "connect-src 'self' https://api.openrouter.ai https://generativelanguage.googleapis.com https://*.ingest.sentry.io https://app.inngest.com wss://app.inngest.com wss://*.upstash.io https://*.clerk.accounts.dev https://challenges.cloudflare.com",
       "media-src 'self' https://www.youtube.com",
       "object-src 'none'",
       "base-uri 'self'",
@@ -165,7 +167,7 @@ const baseConfig: NextConfig = {
   },
 
   // ── Webpack customizations ─────────────────────────────
-  webpack: (config, { isServer }) => {
+  webpack: (config, { isServer, dev, webpack }) => {
     // Ignore server-only modules in client bundle
     if (!isServer) {
       config.resolve.fallback = {
@@ -177,6 +179,16 @@ const baseConfig: NextConfig = {
       };
     }
 
+    // Disable lazy compilation for Clerk compatibility.
+    // Clerk UI loads from external domains (*.clerk.accounts.dev) which
+    // Next.js's lazy-compilation proxy cannot resolve, causing the
+    // "Component renderer did not mount within 10s" error.
+    // Setting webpack.experiments.lazyCompilation = false ensures all
+    // pages/chunks are compiled eagerly at startup.
+    if (config.experiments && typeof config.experiments.lazyCompilation !== 'undefined') {
+      config.experiments.lazyCompilation = false;
+    }
+
     // Suppress "Critical dependency: the request of a dependency is an expression"
     // warnings emitted by @opentelemetry/instrumentation and similar packages
     // that use dynamic require() internally. These are benign third-party patterns
@@ -186,6 +198,31 @@ const baseConfig: NextConfig = {
       { module: /@opentelemetry\/instrumentation/ },
       { module: /@prisma\/instrumentation/ }
     ];
+
+    // FIX for Windows PostCSS "Jest worker" crashes:
+    // Disable worker threads in PostCSS — Next.js's bundled jest-worker spawns
+    // child processes that fail with 0xc0000142 (STATUS_DLL_INIT_FAILED) on
+    // Windows with Node v25. Force single-threaded CSS processing.
+    if (dev && !isServer) {
+      config.optimization = config.optimization || {};
+      config.optimization.minimize = false;
+
+      // Set env var that @tailwindcss/postcss checks to disable workers
+      const existingDefine = config.plugins.find((p: any) => p.constructor.name === 'DefinePlugin');
+      if (existingDefine) {
+        Object.assign(existingDefine.definition || {}, {
+          'process.env.TAILWIND_DISABLE_WORKER_THREADS': JSON.stringify('true'),
+          'process.env.NODE_OPTIONS': JSON.stringify('--max-old-space-size=4096')
+        });
+      } else {
+        config.plugins.push(
+          new webpack.DefinePlugin({
+            'process.env.TAILWIND_DISABLE_WORKER_THREADS': JSON.stringify('true'),
+            'process.env.NODE_OPTIONS': JSON.stringify('--max-old-space-size=4096')
+          })
+        );
+      }
+    }
 
     return config;
   },

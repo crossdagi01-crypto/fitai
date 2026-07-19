@@ -1,9 +1,11 @@
 import { inngest } from '../client';
-import { sendEmail } from '../email';
+import { sendEmail } from '../../email';
 
 export const emailWelcome = inngest.createFunction(
-  { id: 'email-welcome' },
-  { event: 'fitlife/email.welcome' },
+  {
+    id: 'email-welcome',
+    triggers: [{ event: 'fitlife/email.welcome' }]
+  },
   async ({ event }) => {
     const { email, name } = event.data;
 

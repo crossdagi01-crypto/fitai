@@ -1,9 +1,11 @@
 import { inngest } from '../client';
-import { sendEmail } from '../email';
+import { sendEmail } from '../../email';
 
 export const emailStreakWarning = inngest.createFunction(
-  { id: 'email-streak-warning' },
-  { event: 'fitlife/email.streak-warning' },
+  {
+    id: 'email-streak-warning',
+    triggers: [{ event: 'fitlife/email.streak-warning' }]
+  },
   async ({ event }) => {
     const { email, name, currentStreak, lastWorkoutDate } = event.data;
 

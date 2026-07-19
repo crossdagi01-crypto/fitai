@@ -151,7 +151,7 @@ export default function HomePage() {
                 description: 'Connect with certified fitness professionals anytime'
               },
               {
-                icon: <Icons.bell className='w-8 h-8 text-orange-400' />,
+                icon: <Icons.notification className='w-8 h-8 text-orange-400' />,
                 title: 'Smart Reminders',
                 description: 'Personalized notifications to keep you motivated and on track'
               }

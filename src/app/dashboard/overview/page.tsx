@@ -1,6 +1,7 @@
 import PageContainer from '@/components/layout/page-container';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { COACHES } from '@/lib/ai/persona-engine';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -25,60 +26,97 @@ export default async function DashboardOverviewPage() {
   const session = await auth();
   if (!session?.user?.id) redirect('/auth/sign-in');
 
-  const partner = await prisma.partner.findUnique({
-    where: { userId: session.user.id },
-    select: { id: true }
-  });
+  const partner = await dbSafe(
+    () => prisma.partner.findUnique({ where: { userId: session.user.id }, select: { id: true } }),
+    null,
+    'overview/partner'
+  );
 
   if (session.user.role === 'PARTNER' || partner) {
     redirect('/dashboard/partner');
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      profile: true,
-      dietary: true,
-      coachAssignment: true,
-      mealPlans: {
-        where: { status: { not: 'ARCHIVED' } },
-        orderBy: { createdAt: 'desc' },
-        take: 1,
+  const dbUser = await dbSafe(
+    () =>
+      prisma.user.findUnique({
+        where: { id: session.user.id },
         include: {
-          review: true,
-          meals: {
-            where: {
-              dayNumber: new Date().getDay() === 0 ? 7 : new Date().getDay()
-            },
-            include: { foods: true }
-          }
-        }
-      },
-      trainingPrograms: {
-        where: { status: 'active' },
-        take: 1,
-        include: {
-          sessions: {
-            where: {
-              scheduledDate: {
-                gte: new Date(new Date().setHours(0, 0, 0, 0)),
-                lt: new Date(new Date().setHours(23, 59, 59, 999))
-              }
-            },
+          profile: true,
+          dietary: true,
+          coachAssignment: true,
+          mealPlans: {
+            where: { status: { not: 'ARCHIVED' } },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
             include: {
-              exercises: { orderBy: { orderIndex: 'asc' } }
+              review: true,
+              meals: {
+                where: {
+                  dayNumber: new Date().getDay() === 0 ? 7 : new Date().getDay()
+                },
+                include: { foods: true }
+              }
             }
+          },
+          trainingPrograms: {
+            where: { status: 'active' },
+            take: 1,
+            include: {
+              sessions: {
+                where: {
+                  scheduledDate: {
+                    gte: new Date(new Date().setHours(0, 0, 0, 0)),
+                    lt: new Date(new Date().setHours(23, 59, 59, 999))
+                  }
+                },
+                include: {
+                  exercises: { orderBy: { orderIndex: 'asc' } }
+                }
+              }
+            }
+          },
+          progressLogs: {
+            orderBy: { loggedAt: 'desc' },
+            take: 7
           }
         }
-      },
-      progressLogs: {
-        orderBy: { loggedAt: 'desc' },
-        take: 7
-      }
-    }
-  });
+      }),
+    null,
+    'overview/user'
+  );
 
-  if (!user) redirect('/auth/sign-in');
+  let user = dbUser;
+  if (!user) {
+    // Fail-open: If database is offline, fall back to a mock user profile to prevent crash / redirection loops
+    user = {
+      id: session.user.id,
+      email: session.user.email,
+      name: session.user.name || 'User',
+      image: session.user.image,
+      role: session.user.role,
+      profile: {
+        weightKg: 70,
+        heightCm: 175,
+        age: 28,
+        gender: 'MALE',
+        goal: 'HEALTHY',
+        activityLevel: 'MODERATE',
+        onboardingComplete: true
+      },
+      dietary: {
+        mealsPerDay: 4,
+        caloriesTarget: 2200,
+        proteinTarget: 140,
+        carbsTarget: 250,
+        fatTarget: 70
+      },
+      coachAssignment: null,
+      mealPlans: [],
+      trainingPrograms: [],
+      progressLogs: []
+    } as any;
+  }
+  user = user as NonNullable<typeof user>;
 
   // Redirect to onboarding if not completed (bypass for admins and impersonated sessions)
   const isImpersonating = (session as any).isImpersonating;

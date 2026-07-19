@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import { GymBrowserClient } from '@/features/training/components/gym-browser-client';
@@ -87,34 +88,42 @@ export default async function GymBrowserPage() {
   if (!session?.user?.id) redirect('/auth/sign-in');
 
   // Verify and seed exercises if missing in the database
-  const count = await prisma.exercise.count();
+  const count = await dbSafe(() => prisma.exercise.count(), DEFAULT_EXERCISES.length);
   if (count === 0) {
-    await prisma.exercise.createMany({
-      data: DEFAULT_EXERCISES.map((ex, i) => ({
-        id: `seeded-ex-${i}`,
-        name: ex.name,
-        slug: ex.name.toLowerCase().replace(/\s+/g, '-'),
-        externalId: `seeded-${i}`,
-        type: ex.type as any,
-        category: ex.category.toUpperCase() as any,
-        difficulty: ex.difficulty as any,
-        primaryMuscles: ex.primaryMuscles,
-        secondaryMuscles: ex.secondaryMuscles,
-        equipment: ex.equipment as any,
-        steps: ex.steps,
-        instructions: ex.steps,
-        tips: ex.tips,
-        isActive: true,
-        isVerified: true
-      }))
-    });
+    await dbSafe(
+      () =>
+        prisma.exercise.createMany({
+          data: DEFAULT_EXERCISES.map((ex, i) => ({
+            id: `seeded-ex-${i}`,
+            name: ex.name,
+            slug: ex.name.toLowerCase().replace(/\s+/g, '-'),
+            externalId: `seeded-${i}`,
+            type: ex.type as any,
+            category: ex.category.toUpperCase() as any,
+            difficulty: ex.difficulty as any,
+            primaryMuscles: ex.primaryMuscles,
+            secondaryMuscles: ex.secondaryMuscles,
+            equipment: ex.equipment as any,
+            steps: ex.steps,
+            instructions: ex.steps,
+            tips: ex.tips,
+            isActive: true,
+            isVerified: true
+          }))
+        }),
+      null
+    );
   }
 
   // Fetch all exercises from DB (limit to 250 to avoid serialization and browser timeouts)
-  const dbExercises = await prisma.exercise.findMany({
-    orderBy: { name: 'asc' },
-    take: 250
-  });
+  const dbExercises = await dbSafe(
+    () =>
+      prisma.exercise.findMany({
+        orderBy: { name: 'asc' },
+        take: 250
+      }),
+    []
+  );
 
   const exercises = dbExercises.map((e) => ({
     id: e.id,

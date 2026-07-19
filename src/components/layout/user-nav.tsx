@@ -10,11 +10,11 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { signOut, useSession } from 'next-auth/react';
+import { useSession } from '@/hooks/use-session';
 import { useRouter } from 'next/navigation';
 
 export function UserNav() {
-  const { data: session } = useSession();
+  const { data: session, signOut } = useSession();
   const router = useRouter();
   const user = session?.user;
 

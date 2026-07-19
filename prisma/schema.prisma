@@ -52,6 +52,8 @@ model User {
   role                UserRole             @default(CLIENT)
   plan                SubscriptionPlan     @default(FREE)
   partnerId           String?
+  /// Telegram chat ID for push notifications (Ethiopia-first channel)
+  telegramChatId      String?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   /// Soft delete â€” set instead of hard deleting for GDPR + referential integrity
@@ -166,6 +168,7 @@ model MealPlan {
   proteinG       Float?
   carbsG         Float?
   fatG           Float?
+  fiberG         Float?
   safetyWarnings String[]
   safetyBlockers String[]
   shoppingList   Json?
@@ -193,21 +196,25 @@ model Meal {
   proteinG    Float?
   carbsG      Float?
   fatG        Float?
+  fiberG      Float?
   mealPlan    MealPlan   @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
   foods       MealFood[]
 }
 
 model MealFood {
-  id       String @id @default(cuid())
-  mealId   String
-  foodId   String
-  foodName String
-  amountG  Float?
-  calories Int?
-  proteinG Float?
-  carbsG   Float?
-  fatG     Float?
-  meal     Meal   @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  id         String  @id @default(cuid())
+  mealId     String
+  foodId     String
+  foodName   String
+  amountG    Float?
+  amountUnit String?
+  calories   Int?
+  proteinG   Float?
+  carbsG     Float?
+  fatG       Float?
+  confidence Float?
+  isCustom   Boolean @default(false)
+  meal       Meal    @relation(fields: [mealId], references: [id], onDelete: Cascade)
 }
 
 model PlanReview {
@@ -1118,6 +1125,7 @@ enum ReferralStatus {
 
 enum CommissionStatus {
   PENDING
+  RESERVED
   PAID
 }
 
@@ -1127,6 +1135,7 @@ enum AiProvider {
   ANTHROPIC
   GROK
   OPENROUTER
+  SIMULATION
 }
 
 enum AiTaskType {

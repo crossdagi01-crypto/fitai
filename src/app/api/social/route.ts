@@ -90,8 +90,10 @@ export async function GET(req: NextRequest) {
     }
 
     if (type === 'feed') {
-      // Community feed: recent posts from all users
-      let posts = await prisma.communityPost.findMany({
+      // Community feed: only show posts the user explicitly created or opted into
+      const sessionUser = await auth();
+      const posts = await prisma.communityPost.findMany({
+        where: { userId: sessionUser!.user!.id },
         include: {
           user: { select: { name: true, image: true } },
           comments: true
@@ -100,41 +102,7 @@ export async function GET(req: NextRequest) {
         take: 20
       });
 
-      // Auto-backfill community posts from ProgressLogs if none exist
-      if (posts.length === 0) {
-        const recentLogs = await prisma.progressLog.findMany({
-          where: { loggedAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
-          include: { user: { select: { name: true, image: true } } },
-          orderBy: { loggedAt: 'desc' },
-          take: 5
-        });
-
-        for (const log of recentLogs) {
-          const content = log.weightKg
-            ? `Logged weight progress: ${log.weightKg}kg! Fueling daily consistency.`
-            : 'Completed daily biometrics check-in. Keeping the habit streak alive!';
-          await prisma.communityPost.create({
-            data: {
-              userId: log.userId,
-              content,
-              postType: 'PROGRESS',
-              likes: Math.floor(Math.random() * 20),
-              createdAt: log.loggedAt
-            }
-          });
-        }
-
-        posts = await prisma.communityPost.findMany({
-          include: {
-            user: { select: { name: true, image: true } },
-            comments: true
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 20
-        });
-      }
-
-      const feed = posts.map((post) => ({
+      const feed = posts.map((post: any) => ({
         id: post.id,
         type: 'post',
         user: { name: post.user?.name ?? 'Anonymous', image: post.user?.image },
@@ -142,7 +110,7 @@ export async function GET(req: NextRequest) {
         timestamp: post.createdAt,
         likes: post.likes,
         postType: post.postType,
-        commentCount: post.comments.length
+        commentCount: post.comments?.length ?? 0
       }));
 
       return NextResponse.json({ feed });

@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -14,10 +15,14 @@ export default async function DashboardPage() {
   }
 
   // Check if they are a partner in the DB to override stale session
-  const partner = await prisma.partner.findUnique({
-    where: { userId: session.user.id },
-    select: { id: true }
-  });
+  const partner = await dbSafe(
+    () =>
+      prisma.partner.findUnique({
+        where: { userId: session.user.id },
+        select: { id: true }
+      }),
+    null
+  );
 
   if (role === 'PARTNER' || partner) {
     redirect('/dashboard/partner');

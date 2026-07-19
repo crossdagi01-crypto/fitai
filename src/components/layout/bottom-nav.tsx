@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Home, Utensils, Dumbbell, TrendingUp, User, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/hooks/use-session';
 
 export function BottomNav() {
   const pathname = usePathname();

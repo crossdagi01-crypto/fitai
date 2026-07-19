@@ -11,6 +11,8 @@
 const REQUIRED_IN_PRODUCTION: readonly string[] = [
   'DATABASE_URL',
   'DIRECT_URL',
+  'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
+  'CLERK_SECRET_KEY',
   'AUTH_SECRET',
   'NEXTAUTH_URL',
   'AUTH_GOOGLE_ID',
@@ -23,7 +25,12 @@ const REQUIRED_IN_PRODUCTION: readonly string[] = [
   'UPSTASH_REDIS_REST_TOKEN'
 ];
 
-const REQUIRED_IN_ALL_ENVS: readonly string[] = ['DATABASE_URL', 'AUTH_SECRET'];
+const REQUIRED_IN_ALL_ENVS: readonly string[] = [
+  'DATABASE_URL',
+  'AUTH_SECRET',
+  'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
+  'CLERK_SECRET_KEY'
+];
 
 export function validateProductionEnv(): void {
   const isProduction = process.env.NODE_ENV === 'production';

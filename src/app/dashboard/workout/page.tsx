@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { dbSafe } from '@/lib/db-safe';
 import { redirect } from 'next/navigation';
 import PageContainer from '@/components/layout/page-container';
 import { WorkoutPageClient } from '@/features/training/components/workout-page-client';
@@ -13,28 +14,31 @@ export default async function WorkoutPage() {
   const tomorrow = new Date(today);
   tomorrow.setDate(today.getDate() + 1);
 
-  const todaySession = await prisma.trainingSession.findFirst({
-    where: {
-      userId: session.user.id,
-      scheduledDate: { gte: today, lt: tomorrow },
-      status: { in: ['SCHEDULED', 'IN_PROGRESS'] }
-    },
-    include: {
-      exercises: { orderBy: { orderIndex: 'asc' } }
-    }
-  });
+  const todaySession = await dbSafe(
+    () =>
+      prisma.trainingSession.findFirst({
+        where: {
+          userId: session.user.id,
+          scheduledDate: { gte: today, lt: tomorrow },
+          status: { in: ['SCHEDULED', 'IN_PROGRESS'] }
+        },
+        include: { exercises: { orderBy: { orderIndex: 'asc' } } }
+      }),
+    null
+  );
 
   const exerciseNames = todaySession ? todaySession.exercises.map((ex) => ex.exerciseName) : [];
 
   const lastLogs =
     exerciseNames.length > 0
-      ? await prisma.exerciseLog.findMany({
-          where: {
-            userId: session.user.id,
-            exerciseName: { in: exerciseNames }
-          },
-          orderBy: { loggedAt: 'desc' }
-        })
+      ? await dbSafe(
+          () =>
+            prisma.exerciseLog.findMany({
+              where: { userId: session.user.id, exerciseName: { in: exerciseNames } },
+              orderBy: { loggedAt: 'desc' }
+            }),
+          []
+        )
       : [];
 
   // Group by exercise name
@@ -74,25 +78,28 @@ export default async function WorkoutPage() {
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekStart.getDate() + 7);
 
-  const weekSessions = await prisma.trainingSession.findMany({
-    where: {
-      userId: session.user.id,
-      scheduledDate: { gte: weekStart, lt: weekEnd }
-    },
-    orderBy: { scheduledDate: 'asc' },
-    select: {
-      id: true,
-      scheduledDate: true,
-      sessionType: true,
-      status: true,
-      durationMin: true,
-      dayOfWeek: true
-    }
-  });
+  const weekSessions = await dbSafe(
+    () =>
+      prisma.trainingSession.findMany({
+        where: { userId: session.user.id, scheduledDate: { gte: weekStart, lt: weekEnd } },
+        orderBy: { scheduledDate: 'asc' },
+        select: {
+          id: true,
+          scheduledDate: true,
+          sessionType: true,
+          status: true,
+          durationMin: true,
+          dayOfWeek: true
+        }
+      }),
+    []
+  );
 
-  const hasProgram = await prisma.trainingProgram.findFirst({
-    where: { userId: session.user.id, status: 'active' }
-  });
+  const hasProgram = await dbSafe(
+    () =>
+      prisma.trainingProgram.findFirst({ where: { userId: session.user.id, status: 'active' } }),
+    null
+  );
 
   return (
     <PageContainer>

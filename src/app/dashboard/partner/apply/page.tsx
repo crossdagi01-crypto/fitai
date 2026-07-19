@@ -7,7 +7,7 @@ export const metadata = { title: 'Partner Application | FitLife AI' };
 
 export default async function PartnerApplyPage() {
   const session = await auth();
-  if (!session?.user?.id) redirect('/auth/signin');
+  if (!session?.user?.id) redirect('/auth/sign-in');
 
   const partner = await prisma.partner.findUnique({
     where: { userId: session.user.id }
