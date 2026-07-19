@@ -127,10 +127,10 @@ const baseConfig: NextConfig = {
   // ── Redirects ──────────────────────────────────────────
   async redirects() {
     return [
-      // Redirect old /dashboard to the new layout
+      // Keep the legacy /home URL on the public landing page.
       {
         source: '/home',
-        destination: '/dashboard',
+        destination: '/',
         permanent: true
       }
     ];

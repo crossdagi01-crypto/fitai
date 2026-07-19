@@ -24,6 +24,7 @@ export default function SignUpPage() {
         routing='path'
         path='/auth/sign-up'
         signInUrl='/auth/sign-in'
+        fallbackRedirectUrl='/onboarding'
       />
     </div>
   );
